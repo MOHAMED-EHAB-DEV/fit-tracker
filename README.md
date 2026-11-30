@@ -66,7 +66,8 @@ development server at the production database.**
 
 The same checks run in CI (`.github/workflows/ci.yml`) on every push and pull
 request: install with the frozen lockfile, `next typegen` + type-check, lint,
-the design-token check, and a build with dummy environment values. The tests
+the design-token check, a build with dummy environment values and the
+landing-page HTML check (`bun run check:landing`). The tests
 run locally only (`tests/` is not in the repository).
 
 ## Environment variables
@@ -85,6 +86,27 @@ All names are listed, with comments, in `.env.example`.
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | no | Second-level cache for the public exercise-image proxy |
 | `IMAGE_PROXY_ALLOWED_HOSTS` | no | Extra exact host names the image proxy may fetch |
 | `RESEND_API_KEY`, `EMAIL_FROM` | no | Password-reset email. Without them no email is sent; an admin can create a one-time reset link instead |
+| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | no | Search Console / Bing Webmaster Tools ownership tokens, emitted as meta tags on the landing page only when set |
+
+## Search and sharing
+
+- One public, indexed page: the landing page `/` (`app/(marketing)/page.tsx`).
+  Everything else is `noindex`; `app/robots.ts` and `app/sitemap.ts` list only it.
+- Its structured data (`lib/seo/jsonld.ts`) is built from the visible FAQ and
+  feature titles in `components/marketing/content.tsx`, so they cannot drift.
+- When the landing copy changes, bump `LANDING_LAST_MODIFIED` in
+  `lib/seo/site.ts` (the sitemap's `<lastmod>`).
+- After a build, `bun run check:landing` (CI runs it too) checks that the page's
+  content is in the HTML flow, readable without JavaScript, with one `<h1>`,
+  its head tags and JSON-LD matching the FAQ. Do not add an `app/loading.tsx`:
+  a root loading file moves the landing content into a hidden streamed segment.
+- After a deploy that changes the landing page, notify Bing and the other
+  IndexNow engines (Google does not use IndexNow). The key file is
+  `public/c30760b15629a00597e805959fff34a8.txt` (public by design):
+
+  ```powershell
+  curl.exe "https://api.indexnow.org/indexnow?url=https://fit-tracker-ai-prod.vercel.app/&key=c30760b15629a00597e805959fff34a8"
+  ```
 
 ## Folder overview
 

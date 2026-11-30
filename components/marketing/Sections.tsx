@@ -42,8 +42,8 @@ export function Hero() {
             A personal fitness tracker built like an instrument.
           </h1>
           <p className="mt-4 max-w-[580px] text-[clamp(16px,1.8vw,18px)] leading-normal text-ink-2">
-            Log sets in one tap, see calories left for the day, and keep your plan, habits and body trends in one calm
-            workspace.
+            FitTracker is a free workout, nutrition and habit tracker for the web and Android. Log sets in one tap, see
+            calories left for the day, and keep your plan, habits and body trends in one calm workspace.
           </p>
           <div className="mt-[26px] flex flex-wrap items-center gap-x-3 gap-y-2.5">
             <Link href="/signup" className={CTA_PRIMARY}>

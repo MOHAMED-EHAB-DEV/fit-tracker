@@ -111,7 +111,18 @@ export const TRUST_POINTS = [
   },
 ] as const;
 
+/** Also the source of the FAQPage structured data (lib/seo/jsonld.ts), so the two cannot drift. */
 export const FAQ = [
+  {
+    question: "What is FitTracker?",
+    answer:
+      "FitTracker is a free personal fitness tracker that runs in the browser and as an Android app. It keeps workouts, meals, habits, a day planner and body check-ins in one account, with an optional AI coach. You log sets, meals and weigh-ins yourself; the AI only suggests, and nothing is saved until you accept.",
+  },
+  {
+    question: "What can I track with FitTracker?",
+    answer:
+      "Workouts (routines, sets, rest times and personal records), meals with calories and macros, daily habits, planned events, and body check-ins: weight, body fat, measurements and private progress photos. The Android app also counts steps.",
+  },
   {
     question: "Is FitTracker free?",
     answer:
@@ -122,9 +133,19 @@ export const FAQ = [
     answer: "Yes. A workout in progress keeps logging offline and syncs once your connection returns.",
   },
   {
+    question: "Does FitTracker work on iPhone?",
+    answer:
+      "Yes, in the browser. FitTracker is a web app, so it works in Safari on iPhone and iPad, and you can add it to your Home Screen from the Share menu so it opens full screen. The step counter, home-screen widgets and planner reminders are Android only.",
+  },
+  {
     question: "What does the Android app add to the web app?",
     answer:
       "The web app can be installed on your phone as an app (PWA). The Android app adds a step counter, home-screen widgets and planner reminders.",
+  },
+  {
+    question: "Which AI does FitTracker use?",
+    answer:
+      "Google Gemini. It powers meal-photo estimates, Coach, the AI day plan and body-fat estimates. These run on a shared, limited quota; you can add your own Gemini API key in Settings, where it is stored encrypted.",
   },
   {
     question: "Can the AI change my meals or routines on its own?",
@@ -133,6 +154,7 @@ export const FAQ = [
   },
   {
     question: "Can I export my data?",
-    answer: "Yes. You can export all of your data from Settings at any time, and your progress photos stay private.",
+    answer:
+      "Yes. You can export everything you have logged as one JSON file from Settings at any time, and your progress photos stay private.",
   },
 ] as const;

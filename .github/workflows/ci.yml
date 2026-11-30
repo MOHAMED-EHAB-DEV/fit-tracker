@@ -67,3 +67,8 @@ jobs:
           CLOUDINARY_API_SECRET: ci-placeholder
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:9
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder
+
+      # The public landing page must stay readable without JavaScript: content
+      # in the HTML flow, one <h1>, head tags and JSON-LD matching the FAQ.
+      - name: Landing page HTML
+        run: node scripts/check-landing-html.mjs

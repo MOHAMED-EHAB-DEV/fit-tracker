@@ -11,9 +11,10 @@ import { cn } from "@/lib/utils";
  * image to assistive technology (role="img" + a description).
  */
 
+/** data-nosnippet: the demo numbers in a preview must never be quoted as search-result text. */
 function Frame({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <div role="img" aria-label={label} className={cn("relative overflow-hidden rounded-card border border-line bg-surface", className)}>
+    <div role="img" aria-label={label} data-nosnippet="" className={cn("relative overflow-hidden rounded-card border border-line bg-surface", className)}>
       {children}
     </div>
   );
@@ -367,7 +368,8 @@ export function TrainVignette() {
                 className={cn(
                   "flex flex-col items-center gap-[3px] rounded-chip border px-0.5 py-[7px] text-xs",
                   cell.today
-                    ? "border-accent bg-accent-soft font-semibold text-accent"
+                    ? // text-ink, not text-accent: dark-theme accent on accent-soft is 4.29:1 at 12px (needs 4.5:1).
+                      "border-accent bg-accent-soft font-semibold text-ink"
                     : cell.open
                       ? "border-dashed border-line-strong bg-transparent text-ink-3"
                       : "border-line bg-elevated"
@@ -589,7 +591,12 @@ export function CoachVignette() {
 /** Android widgets: steps, a planner reminder and the calories widget. */
 export function WidgetsVignette() {
   return (
-    <div role="img" aria-label="Previews of the Android widgets: step counter, planner reminder and calories left." className="grid grid-cols-2 gap-3">
+    <div
+      role="img"
+      aria-label="Previews of the Android widgets: step counter, planner reminder and calories left."
+      data-nosnippet=""
+      className="grid grid-cols-2 gap-3"
+    >
       <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3.5">
         <span className="text-xs text-ink-3">Step counter</span>
         <Mono className="text-xl font-medium">

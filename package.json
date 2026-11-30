@@ -15,6 +15,7 @@
     "start": "next start",
     "lint": "eslint",
     "lint:tokens": "node scripts/check-design-tokens.mjs",
+    "check:landing": "node scripts/check-landing-html.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

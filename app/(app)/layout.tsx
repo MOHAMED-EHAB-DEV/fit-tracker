@@ -12,6 +12,7 @@ import { AppLifecycle } from "@/components/shared/AppLifecycle";
 import { ActiveSessionBar } from "@/components/workout/ActiveSessionBar";
 import { InstallPwaBanner } from "@/components/pwa/InstallPwaBanner";
 import { ScreenSkeleton } from "@/components/ui/Skeleton";
+import { SkipLink } from "@/components/shared/SkipLink";
 import type { IUser } from "@/lib/db/models/User";
 import type { SessionSummaryDTO } from "@/lib/workouts/types";
 
@@ -36,12 +37,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
 
   return (
     <UserProvider initialUser={user as unknown as IUser}>
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[90] focus:rounded-control focus:bg-ink focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink-inverse"
-      >
-        Skip to content
-      </a>
+      <SkipLink />
       <div className="flex min-h-dvh bg-canvas text-ink">
         <NavRail />
         <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col pb-nav outline-none">

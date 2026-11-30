@@ -111,7 +111,11 @@ export const config = {
     /*
      * Everything except Next.js internals, the image proxy (public, hardened
      * separately) and static files.
+     *
+     * /.well-known/ skips the proxy so unknown files there get a real 404
+     * instead of a redirect to /login. Never place anything that needs a
+     * signed-in user under /.well-known/: the proxy does not see it.
      */
-    "/((?!_next/static|_next/image|fit-tracker/images|favicon.ico|manifest.json|sw.js|icons/|offline.html|.*\\.(?:png|jpg|jpeg|webp|svg|ico|txt|xml|webmanifest)$).*)",
+    "/((?!_next/static|_next/image|fit-tracker/images|favicon.ico|manifest.json|sw.js|icons/|offline.html|\\.well-known/|.*\\.(?:png|jpg|jpeg|webp|svg|ico|txt|xml|webmanifest)$).*)",
   ],
 };
