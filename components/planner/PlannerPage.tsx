@@ -17,6 +17,7 @@ import {
 import type { AiPlanEvent } from "@/lib/planner/ai-plan";
 import { useToast } from "@/components/ui/Toast";
 import { Button } from "@/components/ui/Button";
+import { META } from "@/components/ui/Metric";
 import { PlanTabs } from "@/components/planner/PlanTabs";
 import { syncPlannerReminders } from "@/services/planner-reminders";
 import { addDays, formatDateString, type WeekdayKey } from "@/lib/time";
@@ -266,20 +267,9 @@ export default function PlannerPage({ initialDate, initialEvents, availableHabit
 
       <div className="flex items-center justify-between gap-3 px-0.5">
         <div className="min-w-0">
-          <h2 className="truncate text-[15px] font-semibold text-ink">{dayTitle}</h2>
-          <p className="text-xs text-ink-3" aria-live="polite">
-            {isLoading ? (
-              "Loading…"
-            ) : events.length > 0 ? (
-              <>
-                <span className="font-mono tabular-nums">
-                  {doneCount} of {events.length}
-                </span>{" "}
-                done
-              </>
-            ) : (
-              "Nothing planned"
-            )}
+          <h2 className="truncate text-section font-semibold text-ink">{dayTitle}</h2>
+          <p className={META} aria-live="polite">
+            {isLoading ? "Loading…" : events.length > 0 ? `${doneCount} of ${events.length} done` : "Nothing planned"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -296,7 +286,7 @@ export default function PlannerPage({ initialDate, initialEvents, availableHabit
         {loadState.status === "error" ? (
           <div role="alert" className="flex flex-col items-center gap-3 rounded-card border border-line bg-surface px-4 py-6 text-center">
             <p className="text-sm text-ink-2">{loadState.message}</p>
-            <Button variant="secondary" onClick={() => void loadDate(selectedDate)} startContent={<RotateCw className="h-4 w-4" />}>
+            <Button variant="secondary" size="comfy" onClick={() => void loadDate(selectedDate)} startContent={<RotateCw className="h-4 w-4" />}>
               Try again
             </Button>
           </div>
@@ -312,10 +302,10 @@ export default function PlannerPage({ initialDate, initialEvents, availableHabit
               dayLabel={isToday ? "today" : formatDateString(selectedDate, { weekday: "long", month: "short", day: "numeric" })}
               emptyActions={
                 <>
-                  <Button variant="secondary" startContent={<Plus className="h-4 w-4" />} onClick={openCreate}>
+                  <Button variant="secondary" size="comfy" startContent={<Plus className="h-4 w-4" />} onClick={openCreate}>
                     Add event
                   </Button>
-                  <Button variant="ghost" startContent={<Sparkles className="h-4 w-4" />} onClick={openAIModal}>
+                  <Button variant="ghost" size="comfy" startContent={<Sparkles className="h-4 w-4" />} onClick={openAIModal}>
                     Plan my day
                   </Button>
                 </>

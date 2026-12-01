@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
+import { META, METRIC_ROW, PlainValue, ROW_LABEL } from "@/components/ui/Metric";
 import { useUser } from "@/context/UserContext";
 import { errorMessage, requestJson } from "@/components/habits/api";
 import { useLiveToday } from "@/components/habits/useLiveToday";
@@ -19,6 +20,7 @@ import { MEASUREMENT_KEYS } from "@/lib/validation/body-comp";
 import { weightChangeTone, type WeightPoint } from "@/lib/dashboard/weight";
 import type { CheckInDTO } from "@/lib/body-comp/dto";
 import { formatDateString, formatTimeInZone } from "@/lib/time";
+import { cn } from "@/lib/utils";
 import { AnalysisView } from "./AnalysisView";
 import { CheckInSheet } from "./CheckInSheet";
 import { LogWeightSheet } from "./LogWeightSheet";
@@ -190,10 +192,10 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
 
   const actions = (
     <div className="grid grid-cols-[1.25fr_1fr] gap-2">
-      <Button size="lg" startContent={<Scale className="h-4 w-4" />} onClick={() => setLogOpen(true)}>
+      <Button size="xl" startContent={<Scale className="h-4 w-4" />} onClick={() => setLogOpen(true)}>
         Log weight
       </Button>
-      <Button size="lg" variant="secondary" onClick={() => setCheckInSheet({ checkIn: null })}>
+      <Button size="xl" variant="secondary" className="text-section" onClick={() => setCheckInSheet({ checkIn: null })}>
         Check in
       </Button>
     </div>
@@ -209,10 +211,10 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
             description="One number is enough. Add body fat, measurements or a private photo any time with Check in."
             actions={
               <>
-                <Button startContent={<Scale className="h-4 w-4" />} onClick={() => setLogOpen(true)}>
+                <Button size="xl" startContent={<Scale className="h-4 w-4" />} onClick={() => setLogOpen(true)}>
                   Log weight
                 </Button>
-                <Button variant="secondary" onClick={() => setCheckInSheet({ checkIn: null })}>
+                <Button variant="secondary" size="xl" className="text-section" onClick={() => setCheckInSheet({ checkIn: null })}>
                   Check in
                 </Button>
               </>
@@ -229,6 +231,7 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
           <section aria-labelledby="history-title" className="space-y-2">
             <SectionHeader
               id="history-title"
+              size="md"
               title="History"
               meta={`${visible.length}${hasMore ? "+" : ""} ${visible.length === 1 && !hasMore ? "entry" : "entries"}`}
             />
@@ -254,11 +257,11 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
                         setDetailOpen(true);
                       }}
                       aria-haspopup="dialog"
-                      className="flex min-h-14 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
+                      className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2.5 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
                     >
                       <span className="min-w-0">
-                        <span className="block text-sm font-medium text-ink">{formatDateString(item.dateString)}</span>
-                        <span className="mt-0.5 block truncate text-xs text-ink-3">
+                        <span className={cn("block", ROW_LABEL)}>{formatDateString(item.dateString)}</span>
+                        <span className={cn("mt-0.5 block truncate", META)}>
                           {details.length > 0 ? details.join(" · ") : item.weightKg !== null ? "Weight only" : "Photo"}
                         </span>
                       </span>
@@ -266,12 +269,14 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
                         {item.photos.length > 0 && <Camera className="h-4 w-4 text-ink-3" aria-label="Has a progress photo" />}
                         {item.weightKg !== null && (
                           <span className="text-end">
-                            <span className="block font-mono text-sm font-medium tabular-nums text-ink">
-                              {displayWeight(item.weightKg, weightUnit).toFixed(1)}
-                              <span className="text-xs font-normal text-ink-3"> {weightUnit}</span>
-                            </span>
+                            <PlainValue className="block" value={displayWeight(item.weightKg, weightUnit).toFixed(1)} unit={weightUnit} />
                             {delta !== null && delta !== 0 && (
-                              <span className={`block font-mono text-xs tabular-nums ${weightChangeTone(delta, goal) === "good" ? "text-ok" : "text-ink-3"}`}>
+                              <span
+                                className={cn(
+                                  "block font-mono text-[13px] leading-[18px] tabular-nums",
+                                  weightChangeTone(delta, goal) === "good" ? "text-ok" : "text-ink-2"
+                                )}
+                              >
                                 {delta > 0 ? "+" : "−"}
                                 {displayWeight(Math.abs(delta), weightUnit).toFixed(1)}
                               </span>
@@ -286,7 +291,7 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
               })}
             </ul>
             {hasMore && (
-              <Button variant="secondary" fullWidth isLoading={loadingMore} onClick={() => void loadMore()}>
+              <Button variant="secondary" size="comfy" fullWidth isLoading={loadingMore} onClick={() => void loadMore()}>
                 Load older check-ins
               </Button>
             )}
@@ -328,11 +333,12 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
         footer={
           detail && (
             <div className="flex w-full items-center justify-between gap-2">
-              <Button variant="ghost" className="text-danger hover:text-danger" startContent={<Trash2 className="h-4 w-4" />} onClick={() => requestDelete(detail)}>
+              <Button variant="ghost" size="comfy" className="text-danger hover:text-danger" startContent={<Trash2 className="h-4 w-4" />} onClick={() => requestDelete(detail)}>
                 Delete
               </Button>
               <Button
                 variant="secondary"
+                size="comfy"
                 startContent={<Pencil className="h-4 w-4" />}
                 onClick={() => {
                   setDetailOpen(false);
@@ -347,24 +353,20 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
       >
         {detail && (
           <div className="space-y-4">
-            <dl className="grid grid-cols-2 overflow-hidden rounded-control border border-line bg-surface [&>div+div]:border-s [&>div]:border-line">
-              <div className="px-3 py-2.5">
-                <dt className="text-xs text-ink-3">Weight</dt>
-                <dd className="font-mono text-[17px] font-semibold tabular-nums text-ink">
-                  {detail.weightKg !== null ? (
-                    <>
-                      {displayWeight(detail.weightKg, weightUnit).toFixed(1)}
-                      <span className="text-xs font-normal text-ink-3"> {weightUnit}</span>
-                    </>
-                  ) : (
-                    "—"
-                  )}
+            <dl className="divide-y divide-line overflow-hidden rounded-control border border-line bg-surface">
+              <div className={METRIC_ROW}>
+                <dt className={ROW_LABEL}>Weight</dt>
+                <dd>
+                  <PlainValue
+                    value={detail.weightKg !== null ? displayWeight(detail.weightKg, weightUnit).toFixed(1) : "—"}
+                    unit={detail.weightKg !== null ? weightUnit : undefined}
+                  />
                 </dd>
               </div>
-              <div className="px-3 py-2.5">
-                <dt className="text-xs text-ink-3">Body fat (measured)</dt>
-                <dd className="font-mono text-[17px] font-semibold tabular-nums text-ink">
-                  {detail.bodyFatPercent !== null ? `${detail.bodyFatPercent}%` : "—"}
+              <div className={METRIC_ROW}>
+                <dt className={ROW_LABEL}>Body fat (measured)</dt>
+                <dd>
+                  <PlainValue value={detail.bodyFatPercent !== null ? `${detail.bodyFatPercent}%` : "—"} />
                 </dd>
               </div>
             </dl>
@@ -389,16 +391,16 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
 
             {detail.measurements && (
               <section aria-label="Measurements">
-                <h3 className="mb-1.5 text-[13px] font-medium text-ink-2">Measurements</h3>
-                <dl className="divide-y divide-line overflow-hidden rounded-control border border-line bg-surface text-sm">
+                <h3 className="mb-2 px-0.5 text-section font-semibold text-ink">Measurements</h3>
+                <dl className="divide-y divide-line overflow-hidden rounded-control border border-line bg-surface">
                   {MEASUREMENT_KEYS.map((key) => {
                     const value = detail.measurements?.[key];
                     if (value == null) return null;
                     return (
-                      <div key={key} className="flex items-center justify-between px-3 py-2">
-                        <dt className="text-ink-3">{MEASUREMENT_LABELS[key]}</dt>
-                        <dd className="font-mono tabular-nums text-ink">
-                          {displayLength(value, lengthUnit)} {lengthUnit}
+                      <div key={key} className={METRIC_ROW}>
+                        <dt className={ROW_LABEL}>{MEASUREMENT_LABELS[key]}</dt>
+                        <dd>
+                          <PlainValue value={displayLength(value, lengthUnit)} unit={lengthUnit} />
                         </dd>
                       </div>
                     );

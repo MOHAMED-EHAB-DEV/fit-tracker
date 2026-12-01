@@ -4,17 +4,18 @@ import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { NumberField } from "@/components/ui/NumberField";
-import { ProgressTrack } from "@/components/ui/ProgressTrack";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import { LedgerLabel, LedgerValue } from "@/components/dashboard/FuelLedger";
+import { LEDGER_ROW, MetricLine, PlainValue, RowBar } from "@/components/dashboard/FuelLedger";
 import { logWaterAction } from "@/lib/nutrition/actions";
 import { cn } from "@/lib/utils";
 
 const QUICK_ADD_ML = 250;
 
+/** "1.5", "0.25", "0" (litres, no trailing zeros). */
 function litres(ml: number): string {
-  return (Math.max(0, ml) / 1000).toFixed(1);
+  const value = Math.max(0, ml) / 1000;
+  return value === 0 ? "0" : String(Number(value.toFixed(2)));
 }
 
 export interface WaterCellProps {
@@ -22,15 +23,13 @@ export interface WaterCellProps {
   goalMl: number | null;
   /** Water can only be added to today. Other days show the amount only. */
   editable?: boolean;
-  /** "strip" spans the ledger (Eat); "cell" sits beside steps (Today). */
-  layout?: "cell" | "strip";
 }
 
 /**
- * Water in the ledger: "+250 ml" adds at once with an Undo toast; tapping the
- * amount opens a sheet for any other amount (or a correction).
+ * The Water row of the ledger: "+250 ml" adds at once with an Undo toast;
+ * tapping the rest of the row opens a sheet for any other amount (or a correction).
  */
-export function WaterCell({ initialWaterMl, goalMl, editable = true, layout = "cell" }: WaterCellProps) {
+export function WaterCell({ initialWaterMl, goalMl, editable = true }: WaterCellProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [serverWater, setServerWater] = useState(initialWaterMl);
@@ -90,35 +89,37 @@ export function WaterCell({ initialWaterMl, goalMl, editable = true, layout = "c
     toast(direction > 0 ? `Added ${amount} ml of water` : `Removed ${amount} ml of water`, "success");
   };
 
-  const value = (
-    <LedgerValue value={litres(shown)} goal={hasGoal ? litres(goalMl) : undefined} unit="L" />
+  const content = (
+    <>
+      <MetricLine
+        label="Water"
+        value={<PlainValue value={litres(shown)} goal={hasGoal ? litres(goalMl) : undefined} unit="L" />}
+      />
+      <RowBar value={shown} max={hasGoal ? goalMl : null} />
+    </>
   );
 
   return (
-    <div className={cn("flex items-center justify-between gap-2", layout === "strip" ? "px-3 py-2.5" : "px-3 py-2.5")}>
-      <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-        <LedgerLabel>Water</LedgerLabel>
-        {editable ? (
-          <button
-            type="button"
-            onClick={() => setIsSheetOpen(true)}
-            aria-label={`Water ${litres(shown)} litres${hasGoal ? ` of ${litres(goalMl)}` : ""}. Change`}
-            className="-my-1 -ms-1 self-start rounded-chip px-1 py-1 text-start transition-colors hover:bg-elevated cursor-pointer"
-          >
-            {value}
-          </button>
-        ) : (
-          value
-        )}
-        {hasGoal && <ProgressTrack value={shown} max={goalMl} size="sm" />}
-      </div>
+    <div className={LEDGER_ROW}>
+      {editable ? (
+        <button
+          type="button"
+          onClick={() => setIsSheetOpen(true)}
+          aria-label={`Water ${litres(shown)} litres${hasGoal ? ` of ${litres(goalMl)}` : ""}. Change`}
+          className="-my-1.5 -ms-4 flex min-h-13 min-w-0 flex-1 flex-col justify-center gap-2 self-stretch ps-4 pe-1 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
+        >
+          {content}
+        </button>
+      ) : (
+        <span className="flex min-w-0 flex-1 flex-col gap-2">{content}</span>
+      )}
 
       {editable && (
         <button
           type="button"
           onClick={() => void quickAdd()}
           aria-label={`Add ${QUICK_ADD_ML} millilitres of water`}
-          className="inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-control border border-line-strong bg-elevated px-2.5 font-mono text-xs font-medium text-ink transition-colors hover:border-ink-3 active:scale-[0.97] cursor-pointer"
+          className="inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-control border border-line bg-elevated px-3 font-mono text-[13px] font-medium text-ink transition-colors hover:border-line-strong active:scale-[0.97] cursor-pointer"
         >
           +{QUICK_ADD_ML} ml
         </button>
@@ -133,10 +134,16 @@ export function WaterCell({ initialWaterMl, goalMl, editable = true, layout = "c
           size="sm"
           footer={
             <>
-              <Button variant="secondary" disabled={isSaving || !amount} onClick={() => void saveCustom(-1)}>
+              <Button
+                variant="secondary"
+                size="xl"
+                className="text-section"
+                disabled={isSaving || !amount}
+                onClick={() => void saveCustom(-1)}
+              >
                 Remove
               </Button>
-              <Button disabled={isSaving || !amount} isLoading={isSaving} onClick={() => void saveCustom(1)}>
+              <Button size="xl" disabled={isSaving || !amount} isLoading={isSaving} onClick={() => void saveCustom(1)}>
                 Add
               </Button>
             </>
@@ -163,7 +170,7 @@ export function WaterCell({ initialWaterMl, goalMl, editable = true, layout = "c
                 onClick={() => setAmount(preset)}
                 aria-pressed={amount === preset}
                 className={cn(
-                  "inline-flex h-9 items-center rounded-chip border px-3 font-mono text-[13px] transition-colors cursor-pointer",
+                  "inline-flex h-11 items-center rounded-chip border px-3 font-mono text-[13px] transition-colors cursor-pointer",
                   amount === preset ? "border-ink bg-ink text-ink-inverse" : "border-line bg-elevated text-ink hover:border-line-strong"
                 )}
               >

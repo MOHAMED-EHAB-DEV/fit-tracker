@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Surface } from "@/components/ui/Surface";
+import { HERO_NUMBER, HERO_UNIT, META } from "@/components/ui/Metric";
 import { CHART_COLORS, CHART_STROKE } from "@/lib/ui/chart-theme";
 import { fromKg, type WeightUnit } from "@/lib/fitness/units";
 import { movingAverage, pointsWithinDays, weightChange, weightChangeTone, type WeightPoint } from "@/lib/dashboard/weight";
@@ -57,9 +58,10 @@ export function WeightHero({ points, weightUnit, goal, nowMs }: WeightHeroProps)
   const ticks = [max, Math.round(((max + min) / 2) * 10) / 10, min];
   const dateTicks = [0, 1 / 3, 2 / 3, 1].map((share) => from + share * (chartNowMs - from));
 
-  const deltaText = change
-    ? `${change.deltaKg > 0 ? "+" : change.deltaKg < 0 ? "−" : ""}${Math.abs(fromKg(change.deltaKg, weightUnit, 1)).toFixed(1)} ${weightUnit}`
+  const deltaNumber = change
+    ? `${change.deltaKg > 0 ? "+" : change.deltaKg < 0 ? "−" : ""}${Math.abs(fromKg(change.deltaKg, weightUnit, 1)).toFixed(1)}`
     : null;
+  const deltaText = deltaNumber ? `${deltaNumber} ${weightUnit}` : null;
 
   return (
     <Surface as="section" aria-labelledby="weight-title">
@@ -69,22 +71,22 @@ export function WeightHero({ points, weightUnit, goal, nowMs }: WeightHeroProps)
             Weight
           </h2>
           <p>
-            <span className="font-mono text-[32px] font-medium leading-none tracking-[-0.03em] tabular-nums text-ink">
+            <span className={cn(HERO_NUMBER, "text-ink")}>
               {latest ? display(latest.weightKg).toFixed(1) : "—"}
             </span>
-            <span className="ms-1 text-sm text-ink-2">{weightUnit}</span>
+            <span className={HERO_UNIT}>{weightUnit}</span>
           </p>
-          <p className="mt-1.5 flex items-center gap-1.5 text-[13px]">
+          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] leading-[18px]">
             {deltaText ? (
               <span
-                className={cn("font-mono font-semibold tabular-nums", tone === "good" ? "text-ok" : tone === "off" ? "text-warn" : "text-ink")}
+                className={cn("font-semibold", tone === "good" ? "text-ok" : tone === "off" ? "text-warn" : "text-ink")}
               >
-                {deltaText}
+                <span className="font-mono tabular-nums">{deltaNumber}</span> {weightUnit}
               </span>
             ) : (
-              <span className="text-ink-3">Not enough weigh-ins yet</span>
+              <span className="text-ink-2">Not enough weigh-ins yet</span>
             )}
-            {deltaText && <span className="text-ink-3">past {days} days</span>}
+            {deltaText && <span className="text-ink-2">past {days} days</span>}
           </p>
         </div>
         <SegmentedControl<Range>
@@ -99,9 +101,7 @@ export function WeightHero({ points, weightUnit, goal, nowMs }: WeightHeroProps)
       </div>
 
       {shown.length === 0 ? (
-        <p className="rounded-control border border-dashed border-line-strong px-3 py-6 text-center text-[13px] text-ink-3">
-          No weigh-ins in the last {days} days.
-        </p>
+        <p className={META}>No weigh-ins in the last {days} days.</p>
       ) : (
         <>
           <svg
@@ -159,7 +159,7 @@ export function WeightHero({ points, weightUnit, goal, nowMs }: WeightHeroProps)
               </text>
             ))}
           </svg>
-          <div className="mt-2 flex items-center gap-3.5 text-xs text-ink-3">
+          <div className={cn(META, "mt-2 flex items-center gap-3.5")}>
             <span className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink-2" />
               Daily

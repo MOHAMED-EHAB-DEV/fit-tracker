@@ -130,7 +130,7 @@ export function SignupForm() {
           error={fieldErrors.password}
         />
 
-        <Button type="submit" size="lg" className="w-full" isLoading={isLoading}>
+        <Button type="submit" size="xl" className="w-full" isLoading={isLoading}>
           Create account
         </Button>
       </form>

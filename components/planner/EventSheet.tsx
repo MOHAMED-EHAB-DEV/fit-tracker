@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import EventForm, { emptyEventForm, validateEventForm } from "./EventForm";
 import { CATEGORY_CONFIG, EventFormValues, HabitOption, PlannedEventItem, RECURRENCE_LABEL, normalizeTime } from "./types";
+import { META } from "@/components/ui/Metric";
 import { formatDateString } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
 export type DeleteMode = "this" | "following" | "all";
 
@@ -29,6 +31,9 @@ interface EventSheetProps {
 }
 
 const FORM_ID = "planner-event-form";
+/** A 52px detail row: label (13, ink-2) on the left, value on the right. */
+const DETAIL_ROW = "flex min-h-13 items-center justify-between gap-3 px-4 py-2";
+const DETAIL_VALUE = "text-sm text-ink";
 
 function formFromEvent(event: PlannedEventItem): EventFormValues {
   return {
@@ -134,10 +139,10 @@ function EventSheetInner({
 
   const footer = isEditing ? (
     <div className="grid w-full grid-cols-2 gap-2">
-      <Button variant="secondary" disabled={isSaving} onClick={cancelEdit}>
+      <Button variant="secondary" size="xl" className="text-section" disabled={isSaving} onClick={cancelEdit}>
         Cancel
       </Button>
-      <Button type="submit" form={FORM_ID} isLoading={isSaving}>
+      <Button type="submit" size="xl" form={FORM_ID} isLoading={isSaving}>
         {isCreate ? "Add event" : "Save"}
       </Button>
     </div>
@@ -145,6 +150,7 @@ function EventSheetInner({
     <div className="flex w-full items-center justify-between gap-2">
       <Button
         variant="ghost"
+        size="comfy"
         className="text-danger hover:text-danger"
         startContent={<Trash2 className="h-4 w-4" />}
         aria-expanded={deleteOpen}
@@ -158,6 +164,7 @@ function EventSheetInner({
       </Button>
       <Button
         variant="secondary"
+        size="comfy"
         startContent={<Pencil className="h-4 w-4" />}
         onClick={() => {
           setValues(formFromEvent(event));
@@ -197,53 +204,59 @@ function EventSheetInner({
                 <div className="flex flex-col gap-1.5">
                   {isRecurring && (
                     <>
-                      <Button variant="secondary" disabled={isDeleting} onClick={() => void remove("this")} className="justify-start">
+                      <Button variant="secondary" size="comfy" disabled={isDeleting} onClick={() => void remove("this")} className="justify-start">
                         Only {formatDateString(event.occurrenceDate)}
                       </Button>
-                      <Button variant="secondary" disabled={isDeleting} onClick={() => void remove("following")} className="justify-start">
+                      <Button
+                        variant="secondary"
+                        size="comfy"
+                        disabled={isDeleting}
+                        onClick={() => void remove("following")}
+                        className="justify-start"
+                      >
                         {formatDateString(event.occurrenceDate)} and every later day
                       </Button>
                     </>
                   )}
-                  <Button variant="danger" isLoading={isDeleting} onClick={() => void remove("all")} className="justify-start">
+                  <Button variant="danger" size="comfy" isLoading={isDeleting} onClick={() => void remove("all")} className="justify-start">
                     {isRecurring ? "The whole series, past days too" : "Delete event"}
                   </Button>
-                  <Button variant="ghost" disabled={isDeleting} onClick={() => setDeleteOpen(false)}>
+                  <Button variant="ghost" size="comfy" disabled={isDeleting} onClick={() => setDeleteOpen(false)}>
                     Keep it
                   </Button>
                 </div>
               </div>
             )}
 
-            <dl className="divide-y divide-line overflow-hidden rounded-control border border-line bg-surface text-sm">
-              <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <dt className="text-ink-3">Time</dt>
-                <dd className="font-mono tabular-nums text-ink">
+            <dl className="divide-y divide-line overflow-hidden rounded-control border border-line bg-surface">
+              <div className={DETAIL_ROW}>
+                <dt className={META}>Time</dt>
+                <dd className={cn(DETAIL_VALUE, "tabular-nums")}>
                   {event.startTime}
                   {event.endTime ? ` – ${event.endTime}` : ""}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <dt className="text-ink-3">Category</dt>
-                <dd className="flex items-center gap-1.5 text-ink">
-                  <span aria-hidden="true" className="h-3 w-[3px] rounded-full" style={{ backgroundColor: event.color }} />
+              <div className={DETAIL_ROW}>
+                <dt className={META}>Category</dt>
+                <dd className={cn(DETAIL_VALUE, "flex items-center gap-1.5")}>
+                  <span aria-hidden="true" className="h-3.5 w-[3px] rounded-full" style={{ backgroundColor: event.color }} />
                   {(CATEGORY_CONFIG[event.category] || CATEGORY_CONFIG.other).label}
                 </dd>
               </div>
               {isRecurring && (
-                <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-                  <dt className="text-ink-3">Repeats</dt>
-                  <dd className="flex items-center gap-1.5 text-end text-ink">
-                    <Repeat className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
+                <div className={DETAIL_ROW}>
+                  <dt className={META}>Repeats</dt>
+                  <dd className={cn(DETAIL_VALUE, "flex items-center gap-1.5 text-end")}>
+                    <Repeat className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
                     {RECURRENCE_LABEL[event.recurrence]} since {formatDateString(event.date)}
                     {event.endDate ? `, until ${formatDateString(event.endDate)}` : ""}
                   </dd>
                 </div>
               )}
               {event.linkedHabitIds.length > 0 && (
-                <div className="flex items-start justify-between gap-3 px-3 py-2.5">
-                  <dt className="text-ink-3">Ticks habits</dt>
-                  <dd className="text-end text-ink">
+                <div className={cn(DETAIL_ROW, "items-start py-3.5")}>
+                  <dt className={META}>Ticks habits</dt>
+                  <dd className={cn(DETAIL_VALUE, "text-end")}>
                     {event.linkedHabitIds.map((habit) => (
                       <span key={habit._id} className="block">
                         <span aria-hidden="true">{habit.emoji}</span> {habit.name}
@@ -255,15 +268,16 @@ function EventSheetInner({
             </dl>
 
             {event.description && (
-              <p className="whitespace-pre-wrap break-words rounded-control border border-line bg-surface px-3 py-2.5 text-sm leading-5 text-ink-2">
+              <p className="whitespace-pre-wrap break-words rounded-control border border-line bg-surface px-4 py-2.5 text-sm leading-5 text-ink-2">
                 {event.description}
               </p>
             )}
 
             <Button
               fullWidth
-              size="lg"
+              size="xl"
               variant={event.isCompleted ? "secondary" : "primary"}
+              className={event.isCompleted ? "text-section" : undefined}
               isLoading={isToggling}
               startContent={<Check className="h-4 w-4" />}
               onClick={() => onToggleComplete(event)}

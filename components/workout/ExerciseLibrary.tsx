@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Chip, FilterChip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
+import { META, ROW_LABEL } from "@/components/ui/Metric";
 import { Sheet } from "@/components/ui/Sheet";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/workouts/catalog-client";
 import { EQUIPMENT, EQUIPMENT_LABELS, MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type Equipment, type MuscleGroup } from "@/lib/workouts/taxonomy";
 import type { ExerciseDTO } from "@/lib/workouts/types";
+import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 60;
 const MUSCLE_FILTERS = ["all", ...MUSCLE_GROUPS.filter((group) => group !== "other")] as const;
@@ -158,21 +160,21 @@ export function ExerciseLibrary() {
             </FilterChip>
           ))}
         </div>
-        <Button variant="secondary" fullWidth startContent={<Plus className="h-4 w-4" />} onClick={() => setForm({ exercise: null })} className="hidden lg:inline-flex">
+        <Button variant="secondary" size="comfy" fullWidth startContent={<Plus className="h-4 w-4" />} onClick={() => setForm({ exercise: null })} className="hidden lg:inline-flex">
           New custom exercise
         </Button>
       </div>
 
       <section aria-labelledby="library-title" className="space-y-2">
         <div className="flex min-h-9 items-center justify-between gap-3 px-0.5">
-          <h2 id="library-title" className="text-[13px] font-semibold text-ink-2">
+          <h2 id="library-title" className="text-section font-semibold text-ink">
             {catalog ? (
               <>
-                <span className="font-mono tabular-nums">{results.length}</span> {results.length === 1 ? "exercise" : "exercises"}
+                {results.length.toLocaleString("en-US")} {results.length === 1 ? "exercise" : "exercises"}
                 {customCount > 0 && !hasFilters && (
-                  <span className="font-medium text-ink-3">
+                  <span className="text-[13px] leading-[18px] font-medium text-ink-2">
                     {" "}
-                    · <span className="font-mono tabular-nums">{customCount}</span> of yours
+                    · {customCount.toLocaleString("en-US")} of yours
                   </span>
                 )}
               </>
@@ -180,7 +182,7 @@ export function ExerciseLibrary() {
               "Exercises"
             )}
           </h2>
-          <Button variant="ghost" size="sm" startContent={<Plus className="h-4 w-4" />} onClick={() => setForm({ exercise: null })} className="lg:hidden">
+          <Button variant="ghost" size="comfy" startContent={<Plus className="h-4 w-4" />} onClick={() => setForm({ exercise: null })} className="-my-1 lg:hidden">
             New exercise
           </Button>
         </div>
@@ -190,7 +192,7 @@ export function ExerciseLibrary() {
             title="The exercise list could not be loaded"
             description={loadError}
             actions={
-              <Button variant="secondary" onClick={retry}>
+              <Button variant="secondary" size="comfy" onClick={retry}>
                 Try again
               </Button>
             }
@@ -206,7 +208,7 @@ export function ExerciseLibrary() {
             title={query.trim() ? `No exercise matches “${query.trim()}”` : "No exercises match these filters"}
             description="Check the spelling, clear a filter, or add it as your own exercise."
             actions={
-              <Button variant="secondary" startContent={<Plus className="h-4 w-4" />} onClick={() => setForm({ exercise: null })}>
+              <Button variant="secondary" size="comfy" startContent={<Plus className="h-4 w-4" />} onClick={() => setForm({ exercise: null })}>
                 New custom exercise
               </Button>
             }
@@ -220,11 +222,11 @@ export function ExerciseLibrary() {
                     type="button"
                     onClick={() => setDetailId(exercise.id)}
                     aria-haspopup="dialog"
-                    className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-start transition-colors hover:bg-elevated/60 active:bg-elevated cursor-pointer"
+                    className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start transition-colors hover:bg-elevated/60 active:bg-elevated cursor-pointer"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-ink">{exercise.name}</span>
-                      <span className="mt-0.5 block truncate text-xs text-ink-3">
+                      <span className={cn(ROW_LABEL, "block truncate")}>{exercise.name}</span>
+                      <span className={cn(META, "mt-0.5 block truncate")}>
                         <span className="capitalize">{exercise.primaryMuscle}</span> ·{" "}
                         {EQUIPMENT_LABELS[exercise.equipment as Equipment] || exercise.equipment}
                       </span>
@@ -236,8 +238,8 @@ export function ExerciseLibrary() {
               ))}
             </ul>
             {results.length > visibleCount && (
-              <Button variant="secondary" fullWidth onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
-                Show more ({results.length - visibleCount} left)
+              <Button variant="secondary" size="comfy" fullWidth onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+                Show more ({(results.length - visibleCount).toLocaleString("en-US")} left)
               </Button>
             )}
           </>

@@ -10,13 +10,15 @@ export interface ProgressTrackProps {
   size?: "sm" | "md";
   /** Ink for progress; accent only for what is live (rest timer, today). */
   tone?: "ink" | "accent";
+  /** Fine ticks at 25 / 50 / 75 %. Off for the plain 4px row bars of the simplified screens. */
+  ticks?: boolean;
   /** Accessible name. Without one the track is decorative (the number next to it says it). */
   label?: string;
   className?: string;
 }
 
 /** A calibrated progress track: ink fill with fine ticks at 25 / 50 / 75 %. */
-export function ProgressTrack({ value, max, size = "md", tone = "ink", label, className }: ProgressTrackProps) {
+export function ProgressTrack({ value, max, size = "md", tone = "ink", ticks = true, label, className }: ProgressTrackProps) {
   const safeMax = max > 0 ? max : 1;
   const ratio = Math.min(1, Math.max(0, value / safeMax));
   const a11y = label
@@ -33,7 +35,8 @@ export function ProgressTrack({ value, max, size = "md", tone = "ink", label, cl
     <div
       {...a11y}
       className={cn(
-        "track-ticks relative w-full overflow-hidden bg-elevated",
+        "relative w-full overflow-hidden bg-elevated",
+        ticks && "track-ticks",
         size === "md" ? "h-1.5 rounded-[3px]" : "h-1 rounded-[2px]",
         className
       )}

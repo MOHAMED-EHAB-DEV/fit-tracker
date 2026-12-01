@@ -9,7 +9,7 @@ export { buttonClasses } from "@/components/ui/button-styles";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
-  /** sm 36px (inside rows), md 44px, lg 48px (the screen's primary action). */
+  /** sm 36px (inside rows), md 44px, lg 48px (the screen's primary action); comfy 44px and xl 52px on the simplified screens. */
   size?: ButtonSize;
   isLoading?: boolean;
   startContent?: React.ReactNode;

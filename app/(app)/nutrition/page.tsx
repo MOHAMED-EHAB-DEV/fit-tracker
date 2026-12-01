@@ -89,6 +89,9 @@ export default async function NutritionPage({ searchParams }: NutritionPageProps
         dayLabel={dayLabel}
         targetCalories={targets.calories || null}
         targetProteinG={targets.protein || null}
+        targetCarbsG={targets.carbs || null}
+        targetFatG={targets.fat || null}
+        targetFiberG={targets.fiber || null}
         waterMl={dayLog?.waterMl ?? 0}
         waterGoalMl={user.preferences?.waterGoalMl ?? null}
         initialSheet={initialSheet}

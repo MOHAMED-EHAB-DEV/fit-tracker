@@ -28,6 +28,7 @@ import {
   Square,
   RotateCw,
   Info,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -653,13 +654,31 @@ export function CoachClient({ from = null }: { from?: string | null }) {
           className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4"
         >
           {hydrated && messages.length === 0 && (
-            <div className="mx-auto mt-4 max-w-md space-y-2 text-center">
-              <p className="text-section font-semibold text-ink">Ask the Coach</p>
-              <p className="text-sm leading-6 text-ink-2">
-                Ask about training or nutrition, run a command like <code className="rounded bg-elevated px-1 font-mono text-[13px] text-ink">/summary</code>, or tell
-                me what you ate. Entries I prepare wait for you to log them.
+            <div className="mx-auto mt-2 w-full max-w-md space-y-4">
+              <div className="space-y-1 px-1">
+                <h2 className="text-lg font-semibold tracking-[-0.015em] text-ink">Ask the Coach</h2>
+                <p className="text-sm leading-5 text-ink-2">
+                  Ask about training or food, or just say what you ate. Anything the Coach prepares waits for you to confirm.
+                </p>
+              </div>
+              <ul aria-label="Suggestions" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+                {chips.map((chip) => (
+                  <li key={chip.label}>
+                    <button
+                      type="button"
+                      onClick={() => applyChip(chip)}
+                      disabled={isLoading}
+                      className="flex min-h-13 w-full items-center justify-between gap-3 px-4 py-1.5 text-start text-section font-medium text-ink transition-colors hover:bg-elevated/60 disabled:opacity-50 cursor-pointer"
+                    >
+                      {chip.label}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="px-1 text-[13px] leading-[18px] text-ink-3">
+                This conversation stays on this device until you start a new chat.
               </p>
-              <p className="text-xs text-ink-3">This conversation stays on this device until you start a new chat.</p>
             </div>
           )}
 
@@ -814,14 +833,14 @@ export function CoachClient({ from = null }: { from?: string | null }) {
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => selectCommand(command)}
                   className={cn(
-                    "flex min-h-11 w-full items-center gap-3 rounded-chip px-3 py-1.5 text-start transition-colors focus:outline-none cursor-pointer",
+                    "flex min-h-13 w-full items-center gap-3 rounded-chip px-3 py-1.5 text-start transition-colors focus:outline-none cursor-pointer",
                     isSelected ? "bg-elevated" : "hover:bg-elevated/60"
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block font-mono text-[13px] font-medium text-ink">{command.name}</span>
-                    <span className="block truncate text-xs text-ink-3">{command.description}</span>
+                    <span className="block text-section font-medium text-ink">{command.name}</span>
+                    <span className="block truncate text-[13px] leading-[18px] text-ink-2">{command.description}</span>
                   </span>
                 </button>
               );
@@ -948,14 +967,15 @@ export function CoachClient({ from = null }: { from?: string | null }) {
             </div>
           )}
 
-          {showChips && (
+          {/* While the chat is empty the suggestions are the list above instead. */}
+          {showChips && hydrated && messages.length > 0 && (
             <div role="group" aria-label="Suggestions" className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-2.5">
               {chips.map((chip) => (
                 <button
                   key={chip.label}
                   type="button"
                   onClick={() => applyChip(chip)}
-                  className="inline-flex min-h-9 shrink-0 items-center rounded-chip border border-line bg-surface px-3 text-[13px] font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink cursor-pointer"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-chip border border-line bg-surface px-3.5 text-section font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink cursor-pointer"
                 >
                   {chip.label}
                 </button>

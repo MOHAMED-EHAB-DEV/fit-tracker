@@ -65,7 +65,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
           <p>Your new password is saved. Every device that was signed in has been signed out.</p>
           <Link
             href="/login?expired=1"
-            className={buttonClasses({ variant: "primary", size: "lg", className: "w-full" })}
+            className={buttonClasses({ variant: "primary", size: "xl", className: "w-full" })}
           >
             Sign in
           </Link>
@@ -100,7 +100,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
           autoComplete="new-password"
           error={fieldError.confirmation}
         />
-        <Button type="submit" size="lg" className="w-full" isLoading={isLoading}>
+        <Button type="submit" size="xl" className="w-full" isLoading={isLoading}>
           Save new password
         </Button>
       </form>

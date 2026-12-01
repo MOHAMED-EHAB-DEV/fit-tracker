@@ -3,6 +3,7 @@
 import React from "react";
 import { Check, Loader2, Repeat } from "lucide-react";
 import { PlannedEventItem, CATEGORY_CONFIG, RECURRENCE_LABEL } from "./types";
+import { META } from "@/components/ui/Metric";
 import { cn } from "@/lib/utils";
 
 interface EventCardProps {
@@ -13,7 +14,7 @@ interface EventCardProps {
 }
 
 /**
- * One planned event in the timeline: time (mono), the event's colour as a
+ * One planned event in the timeline: time, the event's colour as a
  * 3px bar, title and details (tap to open), and the done tick.
  */
 export default function EventCard({ event, onToggleComplete, onSelect, isToggling = false }: EventCardProps) {
@@ -26,25 +27,25 @@ export default function EventCard({ event, onToggleComplete, onSelect, isTogglin
   ].filter(Boolean);
 
   return (
-    <div className="flex items-center gap-2 pe-3">
+    <div className="flex items-center gap-2 pe-4">
       <button
         type="button"
         onClick={() => onSelect(event)}
         aria-haspopup="dialog"
         aria-label={`${event.title}, ${timeLabel}${event.isCompleted ? ", done" : ""}. Open`}
-        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5 ps-3 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
+        className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 ps-4 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
       >
-        <span className="w-[52px] shrink-0 text-end font-mono text-xs leading-4 tabular-nums" aria-hidden="true">
+        <span className="w-[52px] shrink-0 text-end text-[13px] leading-[18px] tabular-nums" aria-hidden="true">
           <span className={cn("block", event.isCompleted ? "text-ink-3" : "text-ink")}>{event.startTime}</span>
-          {event.endTime && <span className="block text-ink-3">{event.endTime}</span>}
+          {event.endTime && <span className="block text-ink-2">{event.endTime}</span>}
         </span>
         <span aria-hidden="true" className="h-9 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: event.color || config.defaultColor }} />
         <span className="min-w-0 flex-1">
-          <span className={cn("block truncate text-sm font-medium", event.isCompleted ? "text-ink-3 line-through" : "text-ink")}>
+          <span className={cn("block truncate text-section font-medium", event.isCompleted ? "text-ink-3 line-through" : "text-ink")}>
             {event.title}
           </span>
-          <span className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-ink-3">
-            {event.recurrence !== "once" && <Repeat className="h-3 w-3 shrink-0" aria-hidden="true" />}
+          <span className={cn("mt-0.5 flex min-w-0 items-center gap-1", META)}>
+            {event.recurrence !== "once" && <Repeat className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             <span className="truncate">{details.join(" · ")}</span>
           </span>
         </span>

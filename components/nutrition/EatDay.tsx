@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { MenuItem, MenuSeparator, Popover } from "@/components/ui/Popover";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useToast } from "@/components/ui/Toast";
-import { FuelLedger } from "@/components/dashboard/FuelLedger";
+import { FuelLedger, PlainValue } from "@/components/dashboard/FuelLedger";
 import { WaterCell } from "@/components/dashboard/WaterCell";
 import { AddMealSheet, type AddMealMode } from "@/components/nutrition/AddMealSheet";
 import { todayInZone, useUserTimeZone } from "@/components/nutrition/useUserTimeZone";
@@ -31,6 +31,9 @@ export interface EatDayProps {
   dayLabel: string;
   targetCalories: number | null;
   targetProteinG: number | null;
+  targetCarbsG: number | null;
+  targetFatG: number | null;
+  targetFiberG: number | null;
   waterMl: number;
   waterGoalMl: number | null;
   /** Open the meal sheet at once (deep links: /nutrition/analyze, ?add=scan). */
@@ -80,6 +83,9 @@ export function EatDay({
   dayLabel,
   targetCalories,
   targetProteinG,
+  targetCarbsG,
+  targetFatG,
+  targetFiberG,
   waterMl,
   waterGoalMl,
   initialSheet = null,
@@ -152,20 +158,25 @@ export function EatDay({
         <FuelLedger
           caloriesIn={Math.round(eaten.calories)}
           targetCalories={targetCalories}
-          proteinG={Math.round(eaten.protein)}
-          targetProteinG={targetProteinG}
-          carbsG={Math.round(eaten.carbs)}
-          fatG={Math.round(eaten.fat)}
+          macroLayout="grid"
+          macros={[
+            { key: "protein", label: "Protein", value: eaten.protein, target: targetProteinG },
+            { key: "carbs", label: "Carbs", value: eaten.carbs, target: targetCarbsG },
+            { key: "fat", label: "Fat", value: eaten.fat, target: targetFatG },
+            { key: "fiber", label: "Fibre", value: eaten.fiber, target: targetFiberG },
+          ]}
           dayLabel={dayLabel}
-          water={<WaterCell key={selectedDate} initialWaterMl={waterMl} goalMl={waterGoalMl} editable={isToday} layout="strip" />}
-        />
+        >
+          <WaterCell key={selectedDate} initialWaterMl={waterMl} goalMl={waterGoalMl} editable={isToday} />
+        </FuelLedger>
 
         <div className="grid grid-cols-[1.25fr_1fr] gap-2">
-          <Button size="lg" startContent={<Plus className="h-4 w-4" />} onClick={() => setSheet({ mode: "manual", meal: null })}>
+          <Button size="xl" startContent={<Plus className="h-4 w-4" />} onClick={() => setSheet({ mode: "manual", meal: null })}>
             Log meal
           </Button>
           <Button
-            size="lg"
+            size="xl"
+            className="text-section"
             variant="secondary"
             startContent={<Camera className="h-4 w-4" />}
             onClick={() => setSheet({ mode: "scan", meal: null })}
@@ -179,6 +190,7 @@ export function EatDay({
       <section aria-labelledby="meals-title" className="space-y-2">
         <SectionHeader
           id="meals-title"
+          size="md"
           title="Meals"
           meta={visible.length > 0 ? `${visible.length} logged` : undefined}
         />
@@ -203,27 +215,22 @@ export function EatDay({
                     onClick={() => setSheet({ mode: "manual", meal })}
                     aria-haspopup="dialog"
                     aria-label={`Edit ${label}, ${formatAmount(meal.macros.calories)} kcal`}
-                    className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-start transition-colors hover:bg-elevated/60 active:bg-elevated cursor-pointer"
+                    className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 ps-4 pe-1 text-start transition-colors hover:bg-elevated/60 active:bg-elevated cursor-pointer"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate text-[15px] font-semibold text-ink">{label}</span>
-                        <span className="inline-flex h-5 shrink-0 items-center rounded-chip bg-elevated px-1.5 text-xs text-ink-3">
-                          {MEAL_TYPE_LABELS[meal.mealType] || meal.mealType}
-                        </span>
+                      <span className="block truncate text-section font-semibold text-ink">{label}</span>
+                      <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-ink-2" suppressHydrationWarning>
+                        {[
+                          MEAL_TYPE_LABELS[meal.mealType] || meal.mealType,
+                          time,
+                          `${formatAmount(meal.macros.protein)} g protein`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
-                      {time && (
-                        <span className="mt-0.5 block font-mono text-xs tabular-nums text-ink-3" suppressHydrationWarning>
-                          {time}
-                        </span>
-                      )}
                     </span>
-                    <span className="shrink-0 text-end">
-                      <span className="block font-mono text-sm font-medium tabular-nums text-ink">
-                        {formatAmount(meal.macros.calories)}
-                        <span className="text-xs font-normal text-ink-3"> kcal</span>
-                      </span>
-                      <span className="block font-mono text-xs tabular-nums text-ink-3">{formatAmount(meal.macros.protein)} g P</span>
+                    <span className="shrink-0">
+                      <PlainValue value={formatAmount(meal.macros.calories)} unit="kcal" />
                     </span>
                   </button>
                   <Popover

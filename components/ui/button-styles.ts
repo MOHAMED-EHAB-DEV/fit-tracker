@@ -6,7 +6,11 @@ import { cn } from "@/lib/utils";
  */
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md" | "lg";
+/**
+ * "comfy" (44px, 15px text) and "xl" (52px, 16px text) are the larger steps of
+ * the simplified screens (docs/design/SIMPLIFY.md); sm / md / lg are unchanged.
+ */
+export type ButtonSize = "sm" | "md" | "lg" | "comfy" | "xl";
 
 const VARIANT: Record<ButtonVariant, string> = {
   // Ink on the page, inverse text. One per viewport.
@@ -21,6 +25,8 @@ const SIZE: Record<ButtonSize, string> = {
   sm: "min-h-9 px-3 text-[13px] gap-1.5 rounded-chip",
   md: "min-h-11 px-4 text-sm gap-2 rounded-control",
   lg: "min-h-12 px-4 text-sm gap-2 rounded-control",
+  comfy: "min-h-11 px-3.5 text-section gap-1.5 rounded-control",
+  xl: "min-h-13 px-4 text-base gap-2 rounded-control",
 };
 
 export function buttonClasses({

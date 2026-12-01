@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 
 const STEP =
   "grid h-9 w-9 shrink-0 place-items-center rounded-chip text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:pointer-events-none disabled:opacity-30 cursor-pointer";
+/** The plain variant: 44px targets with a 20px chevron, no bar around them. */
+const STEP_PLAIN =
+  "grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:pointer-events-none disabled:opacity-40 cursor-pointer";
 
 export interface DateStepperProps {
   /** "YYYY-MM-DD" shown. */
@@ -29,6 +32,8 @@ export interface DateStepperProps {
   label?: string;
   /** A load is running: the bar dims. */
   busy?: boolean;
+  /** "card" (default) sits in an outlined bar; "plain" has no outline, for a stepper right under the page header. */
+  variant?: "card" | "plain";
   className?: string;
 }
 
@@ -47,8 +52,12 @@ export function DateStepper({
   indicatorLabel,
   label = "Choose a day",
   busy = false,
+  variant = "card",
   className,
 }: DateStepperProps) {
+  const plain = variant === "plain";
+  const step = plain ? STEP_PLAIN : STEP;
+  const chevron = plain ? "h-5 w-5 rtl:rotate-180" : "h-4 w-4 rtl:rotate-180";
   const limit = max === undefined ? today : max;
   const relative =
     value === today ? "Today" : value === addDays(today, -1) ? "Yesterday" : value === addDays(today, 1) ? "Tomorrow" : null;
@@ -60,7 +69,8 @@ export function DateStepper({
       aria-label={label}
       aria-busy={busy || undefined}
       className={cn(
-        "flex h-11 items-center justify-between gap-1 rounded-control border border-line bg-surface px-1 transition-opacity",
+        "flex h-11 items-center justify-between gap-1 transition-opacity",
+        plain ? "-mx-2" : "rounded-control border border-line bg-surface px-1",
         busy && "opacity-70",
         className
       )}
@@ -70,9 +80,9 @@ export function DateStepper({
         onClick={() => onChange(previous)}
         disabled={value <= min}
         aria-label={`Previous day, ${formatDateString(previous)}`}
-        className={STEP}
+        className={step}
       >
-        <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        <ChevronLeft className={chevron} aria-hidden="true" />
       </button>
 
       <Popover
@@ -80,11 +90,24 @@ export function DateStepper({
         align="center"
         className="p-3"
         triggerLabel={`${formatDateString(value, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}. Pick another day`}
-        triggerClassName="flex min-h-9 min-w-0 items-center gap-1.5 rounded-chip px-2 text-sm font-semibold text-ink transition-colors hover:bg-elevated"
+        triggerClassName={cn(
+          "flex min-w-0 items-center gap-1.5 rounded-chip px-2 font-semibold text-ink transition-colors hover:bg-elevated",
+          plain ? "min-h-11 text-section" : "min-h-9 text-sm"
+        )}
         trigger={
           <>
             <span className="truncate">{formatDateString(value)}</span>
-            {relative && <span className={cn("text-xs font-medium", relative === "Today" ? "text-accent" : "text-ink-3")}>{relative}</span>}
+            {relative && (
+              <span
+                className={cn(
+                  "font-medium",
+                  plain ? "text-[13px]" : "text-xs",
+                  relative === "Today" ? "text-accent" : plain ? "text-ink-2" : "text-ink-3"
+                )}
+              >
+                {relative}
+              </span>
+            )}
           </>
         }
       >
@@ -111,9 +134,9 @@ export function DateStepper({
         onClick={() => onChange(next)}
         disabled={limit !== null && value >= limit}
         aria-label={`Next day, ${formatDateString(next)}`}
-        className={STEP}
+        className={step}
       >
-        <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+        <ChevronRight className={chevron} aria-hidden="true" />
       </button>
     </nav>
   );

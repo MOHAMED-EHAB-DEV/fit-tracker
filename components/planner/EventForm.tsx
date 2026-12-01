@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Textarea } from "@/components/ui/Textarea";
+import { HINT } from "@/components/ui/Metric";
 import { cn } from "@/lib/utils";
 import {
   CATEGORY_CONFIG,
@@ -120,7 +121,7 @@ export default function EventForm({ formId, values, onChange, onSubmit, availabl
           isInvalid={Boolean(timeProblem) && /end/i.test(timeProblem ?? "")}
         />
         {timeProblem && (
-          <p role="alert" className="col-span-2 -mt-1.5 text-xs text-danger">
+          <p role="alert" className="col-span-2 -mt-1.5 text-[13px] leading-[18px] text-danger">
             {timeProblem}
           </p>
         )}
@@ -175,7 +176,7 @@ export default function EventForm({ formId, values, onChange, onSubmit, availabl
       {availableHabits.length > 0 && (
         <fieldset>
           <legend className={LEGEND}>Linked habits</legend>
-          <p className="mb-2 text-xs text-ink-3">Marking the event done also ticks these habits for that day.</p>
+          <p className={cn(HINT, "mb-2")}>Marking the event done also ticks these habits for that day.</p>
           <div className="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto p-0.5 sm:grid-cols-2">
             {availableHabits.map((habit) => {
               const linked = values.linkedHabitIds.includes(habit._id);
@@ -187,7 +188,7 @@ export default function EventForm({ formId, values, onChange, onSubmit, availabl
                   aria-checked={linked}
                   onClick={() => toggleHabit(habit._id)}
                   className={cn(
-                    "flex min-h-11 items-center justify-between gap-2 rounded-control border px-3 text-start text-sm transition-colors cursor-pointer",
+                    "flex min-h-11 items-center justify-between gap-2 rounded-control border px-3 text-start text-section font-medium transition-colors cursor-pointer",
                     linked ? "border-line-strong bg-elevated text-ink" : "border-line bg-surface text-ink-2 hover:text-ink"
                   )}
                 >

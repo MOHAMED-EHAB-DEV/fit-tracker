@@ -20,6 +20,8 @@ import { addDays, formatDateString, type WeekdayKey } from "@/lib/time";
 import { getTodayDateString } from "@/lib/fitness/timezone";
 import { markDashboardStale } from "@/lib/dashboard/stale";
 import { safeHabitColor } from "@/lib/habits/colors";
+import { META } from "@/components/ui/Metric";
+import { cn } from "@/lib/utils";
 
 interface HabitsPageProps {
   initialHabits: HabitDTO[];
@@ -166,22 +168,17 @@ export function HabitsPage({
           indicatorDates={doneDates}
           indicatorLabel="Days with habits done"
           label="Choose a day to log"
+          variant="plain"
+          className="-mt-2"
         />
 
         <div className="flex items-center justify-between gap-3 px-0.5">
           <div>
-            <h2 className="text-[15px] font-semibold text-ink">{dayTitle}</h2>
-            <p className="text-xs text-ink-3" aria-live="polite">
-              {selectedStats.total > 0 ? (
-                <>
-                  <span className="font-mono tabular-nums">
-                    {selectedStats.completed} of {selectedStats.total}
-                  </span>{" "}
-                  habits done
-                </>
-              ) : (
-                "No habits for this day"
-              )}
+            <h2 className="text-section font-semibold text-ink">{dayTitle}</h2>
+            <p className={META} aria-live="polite">
+              {selectedStats.total > 0
+                ? `${selectedStats.completed} of ${selectedStats.total} habits done`
+                : "No habits for this day"}
             </p>
           </div>
           <Button size="sm" startContent={<Plus className="h-3.5 w-3.5" />} onClick={() => setSheet({ habit: null })}>
@@ -195,7 +192,7 @@ export function HabitsPage({
             title="No habits yet"
             description="Start small: a glass of water on waking, ten minutes of reading, a short walk."
             actions={
-              <Button variant="secondary" startContent={<Plus className="h-4 w-4" />} onClick={() => setSheet({ habit: null })}>
+              <Button variant="secondary" size="comfy" startContent={<Plus className="h-4 w-4" />} onClick={() => setSheet({ habit: null })}>
                 Create your first habit
               </Button>
             }
@@ -229,15 +226,18 @@ export function HabitsPage({
       </div>
 
       <div className="space-y-3">
-        <ConsistencyChart
-          points={chartPoints}
-          percent={consistency}
-          loading={rangeLoading}
-          error={rangeError}
-          onRetry={() => setReloadNonce((n) => n + 1)}
-          onSelectDate={selectDate}
-          selectedDate={selectedDateStr}
-        />
+        {/* Calm zero state: no chart until there is a habit (active or archived) to chart. */}
+        {allHabits.length > 0 && (
+          <ConsistencyChart
+            points={chartPoints}
+            percent={consistency}
+            loading={rangeLoading}
+            error={rangeError}
+            onRetry={() => setReloadNonce((n) => n + 1)}
+            onSelectDate={selectDate}
+            selectedDate={selectedDateStr}
+          />
+        )}
 
         {archived.length > 0 && (
           <section aria-label="Archived habits" className="overflow-hidden rounded-card border border-line bg-surface">
@@ -245,30 +245,30 @@ export function HabitsPage({
               type="button"
               onClick={() => setShowArchived((open) => !open)}
               aria-expanded={showArchived}
-              className="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 text-start text-sm text-ink-2 transition-colors hover:bg-elevated/60 cursor-pointer"
+              className="flex min-h-13 w-full items-center justify-between gap-3 px-4 text-start text-section font-medium text-ink-2 transition-colors hover:bg-elevated/60 cursor-pointer"
             >
               <span className="inline-flex items-center gap-2">
                 <Archive className="h-4 w-4" aria-hidden="true" />
                 Archived habits
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="font-mono text-xs tabular-nums text-ink-3">{archived.length}</span>
+                <span className={cn(META, "font-normal")}>{archived.length}</span>
                 <ChevronDown className={`h-4 w-4 text-ink-3 transition-transform ${showArchived ? "rotate-180" : ""}`} aria-hidden="true" />
               </span>
             </button>
             {showArchived && (
               <ul className="divide-y divide-line border-t border-line">
                 {archived.map((habit) => (
-                  <li key={habit._id} className="flex items-center justify-between gap-3 px-3.5 py-2">
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span aria-hidden="true" className="h-7 w-[3px] shrink-0 rounded-full opacity-60" style={{ backgroundColor: safeHabitColor(habit.color) }} />
+                  <li key={habit._id} className="flex min-h-16 items-center justify-between gap-3 px-4 py-2">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span aria-hidden="true" className="h-8 w-[3px] shrink-0 rounded-full opacity-60" style={{ backgroundColor: safeHabitColor(habit.color) }} />
                       <span className="min-w-0">
-                        <span className="block truncate text-sm text-ink-2">
+                        <span className="block truncate text-section font-medium text-ink-2">
                           <span aria-hidden="true">{habit.emoji} </span>
                           {habit.name}
                         </span>
                         {habit.archivedDate && (
-                          <span className="block text-xs text-ink-3">
+                          <span className={cn(META, "mt-0.5 block")}>
                             Archived {formatDateString(habit.archivedDate, { month: "short", day: "numeric", year: "numeric" })}
                           </span>
                         )}
@@ -276,15 +276,15 @@ export function HabitsPage({
                     </span>
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="comfy"
                       disabled={archiveFlow.restoringId !== null}
                       onClick={() => void archiveFlow.restore(habit)}
                       aria-label={`Restore ${habit.name}`}
                       startContent={
                         archiveFlow.restoringId === habit._id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          <RotateCcw className="h-3.5 w-3.5" />
+                          <RotateCcw className="h-4 w-4" />
                         )
                       }
                     >

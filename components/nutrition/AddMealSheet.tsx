@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Camera, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { HINT, META, ROW_LABEL } from "@/components/ui/Metric";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
@@ -385,7 +386,7 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={locked || isResizing}
-            className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-control border border-dashed border-line-strong text-xs font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-50 cursor-pointer"
+            className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-control text-[13px] font-medium text-ink-2 transition-colors hover:bg-elevated/60 hover:text-ink disabled:opacity-50 cursor-pointer"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add
@@ -417,13 +418,13 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={locked || isResizing}
-          className="flex w-full flex-col items-center gap-2 rounded-card border border-dashed border-line-strong px-4 py-6 text-center transition-colors hover:bg-elevated/40 disabled:opacity-50 cursor-pointer"
+          className="flex w-full flex-col items-center gap-2 rounded-card px-4 py-6 text-center transition-colors hover:bg-elevated/40 disabled:opacity-50 cursor-pointer"
         >
           <span className="grid h-10 w-10 place-items-center rounded-control border border-line bg-elevated text-ink-2" aria-hidden="true">
             <Camera className="h-5 w-5" />
           </span>
-          <span className="text-sm font-medium text-ink">{isResizing ? "Preparing photos…" : "Take or choose photos"}</span>
-          <span className="text-xs text-ink-3">Up to {MEAL_LIMITS.photosMax}: the plate, sides or a nutrition label.</span>
+          <span className={ROW_LABEL}>{isResizing ? "Preparing photos…" : "Take or choose photos"}</span>
+          <span className={HINT}>Up to {MEAL_LIMITS.photosMax}: the plate, sides or a nutrition label.</span>
         </button>
         )
       ) : (
@@ -474,19 +475,19 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
           {review && (
             <div className="space-y-1.5">
               <p className="text-[15px] font-semibold text-ink">{review.draft.description || review.proposal.mealDescription}</p>
-              <p className="font-mono text-xs tabular-nums text-ink-2">
+              <p className={META}>
                 {formatAmount(review.proposal.totals.calories)} kcal · {formatAmount(review.proposal.totals.protein)} g P ·{" "}
                 {formatAmount(review.proposal.totals.carbs)} g C · {formatAmount(review.proposal.totals.fat)} g F
               </p>
-              {review.proposal.confidenceReason && <p className="text-xs leading-5 text-ink-3">{review.proposal.confidenceReason}</p>}
+              {review.proposal.confidenceReason && <p className={HINT}>{review.proposal.confidenceReason}</p>}
               {review.warnings.map((warning) => (
-                <p key={warning} className="flex items-start gap-1.5 text-xs leading-5 text-warn">
+                <p key={warning} className="flex items-start gap-1.5 text-[13px] leading-[18px] text-warn">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {warning}
                 </p>
               ))}
               {error && (
-                <p role="alert" className="text-xs text-danger">
+                <p role="alert" className="text-[13px] leading-[18px] text-danger">
                   {error}
                 </p>
               )}
@@ -519,13 +520,13 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
         <div role="status" className="space-y-1.5 rounded-control border border-dashed border-line-strong bg-surface px-3 py-2.5">
           <p className="text-[13px] leading-5 text-ink">{aiRun.summary} Check the numbers, then save.</p>
           {aiRun.warnings.map((warning) => (
-            <p key={warning} className="text-xs text-warn">
+            <p key={warning} className="text-[13px] leading-[18px] text-warn">
               {warning}
             </p>
           ))}
           <Button
             variant="ghost"
-            size="sm"
+            size="comfy"
             startContent={<Undo2 className="h-3.5 w-3.5" />}
             onClick={() => {
               setDraft(aiRun.previous);
@@ -537,7 +538,7 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
         </div>
       ) : (
         meal.aiMacros && (
-          <p className="text-xs leading-5 text-ink-3">
+          <p className={META}>
             <Sparkles className="me-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
             AI estimate ({confidenceText(meal.aiMacros.confidence).toLowerCase()})
             {meal.isManualOverride ? ", adjusted by you" : ""}.
@@ -554,7 +555,7 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
       onClick={() => void regenerate()}
       disabled={locked}
       aria-busy={regenerating}
-      className="inline-flex min-h-9 items-center gap-1.5 rounded-chip border border-dashed border-line-strong px-3 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-50 cursor-pointer"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-control border border-dashed border-line-strong px-3.5 text-section font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-50 cursor-pointer"
     >
       <Sparkles className={regenerating ? "h-4 w-4 animate-pulse" : "h-4 w-4"} aria-hidden="true" />
       {regenerating ? "Asking the AI…" : "Regenerate with AI"}
@@ -589,12 +590,12 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
 
   const footer = confirmingDiscard ? (
     <div role="alertdialog" aria-label="Unsaved changes" className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <span className="text-sm text-ink-2">{isEdit ? "Discard your changes?" : "Discard this meal?"}</span>
+      <span className={ROW_LABEL}>{isEdit ? "Discard your changes?" : "Discard this meal?"}</span>
       <div className="grid grid-cols-2 gap-2 sm:flex">
-        <Button variant="secondary" onClick={() => setConfirmingDiscard(false)} autoFocus>
+        <Button variant="secondary" size="comfy" onClick={() => setConfirmingDiscard(false)} autoFocus>
           Keep editing
         </Button>
-        <Button variant="danger" onClick={close}>
+        <Button variant="danger" size="comfy" onClick={close}>
           Discard
         </Button>
       </div>
@@ -603,7 +604,7 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
     review ? undefined : (
       <Button
         fullWidth
-        size="lg"
+        size="xl"
         startContent={analyzing ? undefined : <Sparkles className="h-4 w-4" />}
         isLoading={analyzing}
         disabled={locked || isResizing || (photos.length === 0 && !scanNote.trim())}
@@ -614,10 +615,16 @@ export function AddMealSheet({ isOpen, onClose, dateString, initialMode = "manua
     )
   ) : (
     <div className="grid w-full grid-cols-2 gap-2">
-      <Button variant="secondary" onClick={scanActive ? () => setEditingReview(false) : requestClose} disabled={saving}>
+      <Button
+        variant="secondary"
+        size="xl"
+        className="text-section"
+        onClick={scanActive ? () => setEditingReview(false) : requestClose}
+        disabled={saving}
+      >
         {scanActive ? "Back" : "Cancel"}
       </Button>
-      <Button type="submit" form="meal-sheet-form" isLoading={saving} disabled={locked}>
+      <Button type="submit" form="meal-sheet-form" size="xl" isLoading={saving} disabled={locked}>
         {isEdit ? "Save changes" : "Save meal"}
       </Button>
     </div>

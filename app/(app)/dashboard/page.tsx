@@ -21,7 +21,7 @@ import { FuelLedger } from "@/components/dashboard/FuelLedger";
 import { StepsCell } from "@/components/dashboard/StepsCell";
 import { WaterCell } from "@/components/dashboard/WaterCell";
 import { RhythmList, type NextEvent } from "@/components/dashboard/RhythmList";
-import { MealsToday } from "@/components/dashboard/MealsToday";
+import { MealsRow } from "@/components/dashboard/MealsRow";
 import { TodayLive } from "@/components/dashboard/TodayLive";
 
 export const metadata: Metadata = {
@@ -40,12 +40,13 @@ function minutesOf(time: string | undefined | null): number | null {
 }
 
 /**
- * Today: the workout for the day, the fuel ledger, what is next and today's
- * habits, and today's meals. Everything is computed for the user's own day
- * and week (time zone and week start), and every query is bounded.
+ * Today: the workout for the day, the fuel ledger (calories, protein, water,
+ * steps and how many meals are logged), and what is next with today's habits.
+ * Everything is computed for the user's own day and week (time zone and week
+ * start), and every query is bounded.
  *
- * Weekly training stats live in Train, energy balance in Eat, the weight
- * trend in Body.
+ * Carbs, fat and the meal list live in Eat, weekly training stats in Train,
+ * the weight trend in Body.
  */
 export default async function TodayPage() {
   const session = await requirePageSession();
@@ -90,8 +91,6 @@ export default async function TodayPage() {
     targetCalories: targetCalories ?? null,
     proteinG: Math.round(todayLog?.macros?.protein || 0),
     targetProteinG: targets.proteinTargetG ?? null,
-    carbsG: Math.round(todayLog?.macros?.carbs || 0),
-    fatG: Math.round(todayLog?.macros?.fat || 0),
     steps: Math.round(todayLog?.steps || 0),
     stepGoal: user.preferences?.stepGoal ?? null,
     waterMl: todayLog?.waterMl || 0,
@@ -182,6 +181,7 @@ export default async function TodayPage() {
         }}
       />
 
+      {/* Column one: a card can be added above the workout card without touching the rest. */}
       <div className="space-y-3">
         <WorkoutHero
           active={activeSession}
@@ -195,13 +195,12 @@ export default async function TodayPage() {
         <FuelLedger
           caloriesIn={stats.caloriesIn}
           targetCalories={stats.targetCalories}
-          proteinG={stats.proteinG}
-          targetProteinG={stats.targetProteinG}
-          carbsG={stats.carbsG}
-          fatG={stats.fatG}
-          steps={<StepsCell storedSteps={stats.steps} goal={stats.stepGoal} todayStr={today} timeZone={timezone} />}
-          water={<WaterCell initialWaterMl={stats.waterMl} goalMl={stats.waterGoalMl} />}
-        />
+          macros={[{ key: "protein", label: "Protein", value: stats.proteinG, target: stats.targetProteinG }]}
+        >
+          <WaterCell initialWaterMl={stats.waterMl} goalMl={stats.waterGoalMl} />
+          <StepsCell storedSteps={stats.steps} goal={stats.stepGoal} todayStr={today} timeZone={timezone} />
+          <MealsRow mealCount={meals.length} todayStr={today} />
+        </FuelLedger>
       </div>
 
       <div className="space-y-3 pt-1 lg:pt-0">
@@ -212,7 +211,6 @@ export default async function TodayPage() {
           todayStr={today}
           timeZone={timezone}
         />
-        <MealsToday meals={meals} todayStr={today} />
       </div>
     </div>
   );

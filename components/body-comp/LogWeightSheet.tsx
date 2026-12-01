@@ -69,10 +69,10 @@ function LogWeightSheetInner({ isOpen, onClose, weightUnit, today, lastWeight, o
       size="sm"
       footer={
         <div className="grid w-full grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" size="xl" className="text-section" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" form="log-weight-form" isLoading={saving}>
+          <Button type="submit" form="log-weight-form" size="xl" isLoading={saving}>
             Save
           </Button>
         </div>

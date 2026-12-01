@@ -18,7 +18,7 @@ interface DayNavigatorProps {
   datesWithMeals?: string[];
 }
 
-/** Eat › Day: previous day · the date (opens a calendar) · next day; each day is its own address. */
+/** Eat › Day: previous day · the date (opens a calendar) · next day, without an outline; each day is its own address. */
 export function DayNavigator({ selectedDate, todayStr, datesWithMeals = [] }: DayNavigatorProps) {
   const router = useRouter();
   const tz = useUserTimeZone();
@@ -41,6 +41,8 @@ export function DayNavigator({ selectedDate, todayStr, datesWithMeals = [] }: Da
       indicatorDates={datesWithMeals}
       indicatorLabel="Days with meals"
       busy={isPending}
+      variant="plain"
+      className="-mt-2"
     />
   );
 }

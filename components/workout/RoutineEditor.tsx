@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
+import { META, QUIET_ACTION } from "@/components/ui/Metric";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
 import { ExercisePicker } from "@/components/workout/ExercisePicker";
@@ -375,20 +376,20 @@ export function RoutineEditor({ initialRoutine, active }: RoutineEditorProps) {
               placeholder="Routine name"
               className="-mx-1 w-full truncate rounded-chip bg-transparent px-1 text-[15px] font-semibold text-ink outline-none transition-colors placeholder:text-ink-3 hover:bg-elevated focus:bg-elevated"
             />
-            <p id="routine-status" className="text-xs" aria-live="polite">
+            <p id="routine-status" className="text-[13px] leading-[18px]" aria-live="polite">
               {nameMissing ? (
                 <span className="text-warn">A routine needs a name.</span>
               ) : status === "saved" ? (
-                <span className="inline-flex items-center gap-1 text-ink-3">
-                  <Check className="h-3 w-3" strokeWidth={2.25} aria-hidden="true" /> Saved
+                <span className="inline-flex items-center gap-1 text-ink-2">
+                  <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" /> Saved
                 </span>
               ) : status === "saving" ? (
-                <span className="inline-flex items-center gap-1 text-ink-3">
-                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> Saving
+                <span className="inline-flex items-center gap-1 text-ink-2">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Saving
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-danger">
-                  <AlertTriangle className="h-3 w-3" aria-hidden="true" /> Not saved
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Not saved
                 </span>
               )}
             </p>
@@ -412,7 +413,7 @@ export function RoutineEditor({ initialRoutine, active }: RoutineEditorProps) {
           className="mt-2 flex items-center gap-3 rounded-control border border-line bg-surface px-3 py-2 text-sm text-danger"
         >
           <span className="flex-1">{saveError}</span>
-          <Button variant="secondary" size="sm" onClick={() => void saveNow()}>
+          <Button variant="secondary" size="comfy" onClick={() => void saveNow()}>
             Try again
           </Button>
         </div>
@@ -431,9 +432,8 @@ export function RoutineEditor({ initialRoutine, active }: RoutineEditorProps) {
         />
 
         {state.exercises.length > 0 && (
-          <p className="px-0.5 text-xs text-ink-3">
-            <span className="font-mono tabular-nums">{state.exercises.length}</span>{" "}
-            {state.exercises.length === 1 ? "exercise" : "exercises"} · <span className="font-mono tabular-nums">{setCount}</span>{" "}
+          <p className={cn(META, "px-0.5")}>
+            {state.exercises.length} {state.exercises.length === 1 ? "exercise" : "exercises"} · {setCount}{" "}
             {setCount === 1 ? "set" : "sets"} · Tap a set number for type, effort or delete
           </p>
         )}
@@ -466,7 +466,7 @@ export function RoutineEditor({ initialRoutine, active }: RoutineEditorProps) {
             setReplaceTarget(null);
             setIsPickerOpen(true);
           }}
-          className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-control border border-dashed border-line-strong text-sm font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink cursor-pointer"
+          className={cn(QUIET_ACTION, "w-full text-ink")}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           Add exercises
@@ -474,6 +474,7 @@ export function RoutineEditor({ initialRoutine, active }: RoutineEditorProps) {
 
         <Button
           variant="ghost"
+          size="comfy"
           fullWidth
           className="text-danger hover:text-danger"
           startContent={<Trash2 className="h-4 w-4" />}

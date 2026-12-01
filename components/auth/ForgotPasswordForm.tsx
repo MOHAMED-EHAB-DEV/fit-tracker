@@ -80,7 +80,7 @@ export function ForgotPasswordForm() {
           isInvalid={Boolean(emailError)}
           errorMessage={emailError}
         />
-        <Button type="submit" size="lg" className="w-full" isLoading={isLoading}>
+        <Button type="submit" size="xl" className="w-full" isLoading={isLoading}>
           Send reset link
         </Button>
       </form>

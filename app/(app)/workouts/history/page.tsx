@@ -22,21 +22,33 @@ export default async function WorkoutHistoryPage() {
     listRecentPrSets(session.userId, 5),
   ]);
 
+  // Before the first finished workout, History is only its empty state (weekly
+  // totals and records would all be zero).
+  const hasHistory = sessions.length > 0;
+
   return (
     <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
       <div className="lg:col-span-2">
         <TrainNav current="history" />
       </div>
-      <WeekInsights
-        setsByMuscleGroup={week.setsByMuscleGroup}
-        volumeKg={week.volumeKg}
-        workoutCount={week.sessions.length}
-        recentRecords={recentRecords}
-        unit={session.weightUnit}
-        today={today}
-        timezone={session.timezone}
-      />
-      <HistoryList initialSessions={sessions} initialCursor={nextCursor} />
+      {hasHistory ? (
+        <>
+          <WeekInsights
+            setsByMuscleGroup={week.setsByMuscleGroup}
+            volumeKg={week.volumeKg}
+            workoutCount={week.sessions.length}
+            recentRecords={recentRecords}
+            unit={session.weightUnit}
+            today={today}
+            timezone={session.timezone}
+          />
+          <HistoryList initialSessions={sessions} initialCursor={nextCursor} />
+        </>
+      ) : (
+        <div className="lg:col-span-2">
+          <HistoryList initialSessions={sessions} initialCursor={nextCursor} />
+        </div>
+      )}
     </div>
   );
 }

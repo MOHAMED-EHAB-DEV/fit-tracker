@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Loader2, Play, Plus } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button-styles";
+import { META, ROW_LABEL } from "@/components/ui/Metric";
 import { Sheet } from "@/components/ui/Sheet";
 import type { StartInput, StartResult } from "@/components/workout/useStartWorkout";
 import { useUser } from "@/context/UserContext";
@@ -36,7 +37,7 @@ export interface StartWorkoutSheetProps {
 }
 
 const ROW =
-  "flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-start transition-colors hover:bg-elevated/60 active:bg-elevated disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
+  "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start transition-colors hover:bg-elevated/60 active:bg-elevated disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
 
 /**
  * Start any routine today, whatever the week plan says. The plan itself is
@@ -85,7 +86,7 @@ export function StartWorkoutSheet({ isOpen, onClose, routines, plannedRoutineId,
             const isPlanned = routine.id === plannedRoutineId;
             const lastDone = relativeInstantLabel(routine.lastPerformedAt, today, timezone);
             const detail = (
-              <span className="mt-0.5 block truncate text-xs text-ink-3">
+              <span className={cn(META, "mt-0.5 block truncate")}>
                 {isPlanned && <span className="font-medium text-accent">Planned for today · </span>}
                 {pluralize(routine.exerciseCount, "exercise")} ·{" "}
                 {lastDone ? `Last done ${lastDone.toLowerCase()}` : "Not done yet"}
@@ -138,10 +139,10 @@ export function StartWorkoutSheet({ isOpen, onClose, routines, plannedRoutineId,
           })}
         </ul>
       ) : (
-        <div className="rounded-control border border-dashed border-line-strong px-3.5 py-4 text-center">
-          <p className="text-sm font-medium text-ink">No routines yet</p>
-          <p className="mt-0.5 text-[13px] text-ink-2">A routine is a workout you repeat, like “Push day”.</p>
-          <Link href="/workouts" className={cn(buttonClasses({ variant: "secondary" }), "mt-3")}>
+        <div className="px-4 py-4 text-center">
+          <p className={ROW_LABEL}>No routines yet</p>
+          <p className={cn(META, "mt-0.5")}>A routine is a workout you repeat, like “Push day”.</p>
+          <Link href="/workouts" className={cn(buttonClasses({ variant: "secondary", size: "comfy" }), "mt-3")}>
             Create a routine
           </Link>
         </div>
@@ -160,7 +161,7 @@ export function StartWorkoutSheet({ isOpen, onClose, routines, plannedRoutineId,
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold text-ink">Empty workout</span>
-          <span className="mt-0.5 block text-xs text-ink-3">Add exercises as you go</span>
+          <span className={cn(META, "mt-0.5 block")}>Add exercises as you go</span>
         </span>
       </button>
     </Sheet>

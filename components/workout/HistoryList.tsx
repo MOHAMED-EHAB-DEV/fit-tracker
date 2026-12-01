@@ -6,6 +6,7 @@ import { ChevronRight, Dumbbell, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { META, ROW_LABEL } from "@/components/ui/Metric";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useUser } from "@/context/UserContext";
 import { api, errorMessage } from "@/lib/client/api";
@@ -14,6 +15,7 @@ import { formatDateString } from "@/lib/time";
 import { formatDurationShort } from "@/lib/workouts/calc";
 import { muscleGroupSummary, pluralize } from "@/lib/workouts/format";
 import type { SessionSummaryDTO } from "@/lib/workouts/types";
+import { cn } from "@/lib/utils";
 
 interface HistoryListProps {
   initialSessions: SessionSummaryDTO[];
@@ -64,16 +66,21 @@ export function HistoryList({ initialSessions, initialCursor }: HistoryListProps
 
   if (sessions.length === 0) {
     return (
-      <EmptyState
-        icon={<Dumbbell className="h-5 w-5" />}
-        title="No workouts yet"
-        description="Every workout you finish is kept here, with its sets and records."
-        actions={
-          <Link href="/workouts" className={buttonClasses({ variant: "secondary" })}>
-            Go to Workouts
-          </Link>
-        }
-      />
+      <div className="space-y-3">
+        <EmptyState
+          icon={<Dumbbell className="h-5 w-5" />}
+          title="No workouts yet"
+          description="Every workout you finish is kept here, with its sets and records."
+          actions={
+            <Link href="/workouts" className={buttonClasses({ variant: "secondary" })}>
+              Go to Workouts
+            </Link>
+          }
+        />
+        <p className="px-3 text-center text-[13px] leading-[18px] text-ink-3">
+          Weekly totals, sets per muscle group and records show up after your first workout.
+        </p>
+      </div>
     );
   }
 
@@ -81,7 +88,7 @@ export function HistoryList({ initialSessions, initialCursor }: HistoryListProps
     <div className="space-y-4">
       {months.map((month) => (
         <section key={month.key} aria-labelledby={`month-${month.key}`} className="space-y-2">
-          <SectionHeader id={`month-${month.key}`} title={month.label} meta={pluralize(month.items.length, "workout")} />
+          <SectionHeader id={`month-${month.key}`} size="md" title={month.label} meta={pluralize(month.items.length, "workout")} />
           <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
             {month.items.map((session) => {
               const groups = muscleGroupSummary(session.muscleGroups);
@@ -94,25 +101,25 @@ export function HistoryList({ initialSessions, initialCursor }: HistoryListProps
                 <li key={session.id}>
                   <Link
                     href={`/workouts/history/${session.id}`}
-                    className="flex min-h-16 items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-elevated/60 active:bg-elevated"
+                    className="flex min-h-16 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-elevated/60 active:bg-elevated"
                   >
-                    <span className="w-9 shrink-0 text-center" aria-hidden="true">
-                      <span className="block text-xs text-ink-3">{formatDateString(session.localDate, { weekday: "short" })}</span>
-                      <span className="block font-mono text-[17px] font-semibold leading-6 tabular-nums text-ink">
+                    <span className="w-10 shrink-0 text-center" aria-hidden="true">
+                      <span className={cn(META, "block")}>{formatDateString(session.localDate, { weekday: "short" })}</span>
+                      <span className="block text-[17px] font-semibold leading-6 tabular-nums text-ink">
                         {Number(session.localDate.slice(8, 10))}
                       </span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="sr-only">{formatDateString(session.localDate, { weekday: "long", month: "long", day: "numeric" })}: </span>
-                      <span className="block truncate text-sm font-medium text-ink">{session.name}</span>
-                      <span className="mt-0.5 block truncate text-xs text-ink-3">
+                      <span className={cn(ROW_LABEL, "block truncate")}>{session.name}</span>
+                      <span className={cn(META, "mt-0.5 block truncate")}>
                         {details.join(" · ")}
                         {groups ? ` · ${groups}` : ""}
                       </span>
                     </span>
                     {session.totals.prCount > 0 && (
-                      <span className="flex shrink-0 items-center gap-1 font-mono text-[13px] font-semibold tabular-nums text-warn">
-                        <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="flex shrink-0 items-center gap-1 text-[13px] leading-[18px] font-medium tabular-nums text-warn">
+                        <Trophy className="h-4 w-4" aria-hidden="true" />
                         {session.totals.prCount}
                         <span className="sr-only">{session.totals.prCount === 1 ? "personal record" : "personal records"}</span>
                       </span>
@@ -133,7 +140,7 @@ export function HistoryList({ initialSessions, initialCursor }: HistoryListProps
       )}
 
       {cursor && (
-        <Button variant="secondary" fullWidth isLoading={isLoading} onClick={() => void loadMore()}>
+        <Button variant="secondary" size="comfy" fullWidth isLoading={isLoading} onClick={() => void loadMore()}>
           Show older workouts
         </Button>
       )}

@@ -2,6 +2,8 @@
 
 import React from "react";
 import { Surface } from "@/components/ui/Surface";
+import { META } from "@/components/ui/Metric";
+import { buttonClasses } from "@/components/ui/button-styles";
 import { CHART_COLORS, CHART_STROKE } from "@/lib/ui/chart-theme";
 import { formatDateString } from "@/lib/time";
 import type { HabitDayPoint } from "@/lib/habits/completion";
@@ -40,10 +42,10 @@ export function ConsistencyChart({ points, percent, loading = false, error = nul
     <Surface as="section" aria-labelledby="consistency-title" className="p-3.5">
       <div className="mb-2.5 flex items-baseline justify-between gap-3">
         <div>
-          <h2 id="consistency-title" className="text-[15px] font-semibold text-ink">
+          <h2 id="consistency-title" className="text-section font-semibold text-ink">
             {points.length}-day consistency
           </h2>
-          <p className="text-xs text-ink-3">Share of your habits done each day</p>
+          <p className={META}>Share of your habits done each day</p>
         </div>
         <span className="font-mono text-xl font-semibold tabular-nums tracking-[-0.02em] text-ink">
           {percent === null ? "—" : `${percent}%`}
@@ -59,7 +61,7 @@ export function ConsistencyChart({ points, percent, loading = false, error = nul
             <button
               type="button"
               onClick={onRetry}
-              className="min-h-9 shrink-0 rounded-chip border border-line bg-elevated px-3 text-[13px] font-medium text-ink hover:border-line-strong cursor-pointer"
+              className={buttonClasses({ variant: "secondary", size: "comfy", className: "shrink-0" })}
             >
               Retry
             </button>

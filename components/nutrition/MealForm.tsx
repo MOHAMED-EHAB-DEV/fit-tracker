@@ -2,8 +2,10 @@
 
 import React, { useId, useState } from "react";
 import { AlertCircle, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { buttonClasses } from "@/components/ui/button-styles";
 import { IconButton } from "@/components/ui/IconButton";
 import { Input } from "@/components/ui/Input";
+import { HINT, META, PlainValue } from "@/components/ui/Metric";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { MEAL_TYPE_OPTIONS } from "@/constants/nutrition";
@@ -38,7 +40,7 @@ export function MacroSplitBar({ macros }: { macros: Partial<Macros> }) {
         <div style={{ width: `${split.carbsPct}%` }} className="h-full bg-ink-3" />
         <div style={{ width: `${split.fatPct}%` }} className="h-full bg-line-strong" />
       </div>
-      <p className="flex justify-between font-mono text-xs tabular-nums text-ink-3" aria-hidden="true">
+      <p className={cn("flex justify-between", META)} aria-hidden="true">
         <span>
           <span className="me-1 inline-block h-1.5 w-1.5 rounded-full bg-ink align-middle" />P {split.proteinPct}%
         </span>
@@ -120,7 +122,7 @@ function ItemEditor({
           label={
             <span className="flex items-center gap-2">
               Ingredient {index + 1}
-              {isNew && <span className="text-xs font-medium text-ink-3">· New</span>}
+              {isNew && <span className="font-medium text-ink-3">· New</span>}
             </span>
           }
           type="text"
@@ -235,9 +237,10 @@ export function MealForm({
 
       {hasItems ? (
         <div className="flex items-baseline justify-between gap-3 rounded-control border border-line bg-surface px-3 py-2.5">
-          <span className="text-xs text-ink-3">From the ingredients</span>
-          <span className="font-mono text-sm font-medium tabular-nums text-ink">
-            {formatAmount(totals.calories)} kcal · {formatAmount(totals.protein)} g protein
+          <span className={META}>From the ingredients</span>
+          <span className="text-end text-sm text-ink-2">
+            <PlainValue value={formatAmount(totals.calories)} unit="kcal" /> ·{" "}
+            <PlainValue value={formatAmount(totals.protein)} unit="g protein" />
           </span>
         </div>
       ) : (
@@ -332,8 +335,8 @@ export function MealForm({
 
         <section aria-labelledby={`${idPrefix}-items-title`} className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id={`${idPrefix}-items-title`} className="text-[13px] font-semibold text-ink-2">
-              Ingredients{hasItems && <span className="font-mono font-normal text-ink-3"> {draft.items.length}</span>}
+            <h3 id={`${idPrefix}-items-title`} className="text-section font-semibold text-ink">
+              Ingredients{hasItems && <span className="font-normal text-ink-2"> {draft.items.length}</span>}
             </h3>
             <div className="flex flex-wrap items-center gap-2">
               {itemsToolbarSlot}
@@ -341,7 +344,7 @@ export function MealForm({
                 type="button"
                 disabled={disabled || draft.items.length >= MEAL_LIMITS.itemsMax}
                 onClick={() => onChange(addItemToDraft(draft))}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-chip border border-line bg-elevated px-3 text-[13px] font-medium text-ink transition-colors hover:border-line-strong disabled:opacity-50 cursor-pointer"
+                className={buttonClasses({ variant: "secondary", size: "comfy" })}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Add ingredient
@@ -364,7 +367,7 @@ export function MealForm({
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-ink-3">Optional. With ingredients, the totals add up by themselves.</p>
+            <p className={HINT}>Optional. With ingredients, the totals add up by themselves.</p>
           )}
         </section>
 

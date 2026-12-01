@@ -6,6 +6,8 @@ import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { SuggestedCard } from "@/components/ui/SuggestedCard";
+import { HINT, QUIET_ACTION } from "@/components/ui/Metric";
+import { cn } from "@/lib/utils";
 import { errorMessage, requestJson } from "@/components/habits/api";
 import { useClientResize } from "@/hooks/useClientResize";
 import { AnalysisView } from "./AnalysisView";
@@ -183,10 +185,10 @@ function CheckInSheetInner({ isOpen, onClose, checkIn = null, weightUnit, today,
       closeOnBackdropClick={!busy}
       footer={
         <div className="grid w-full grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" size="xl" className="text-section" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button type="submit" form="check-in-form" isLoading={busy} disabled={isEstimating}>
+          <Button type="submit" form="check-in-form" size="xl" isLoading={busy} disabled={isEstimating}>
             {isResizing ? "Preparing photo…" : isEdit ? "Save" : "Save check-in"}
           </Button>
         </div>
@@ -220,7 +222,7 @@ function CheckInSheetInner({ isOpen, onClose, checkIn = null, weightUnit, today,
                   <Image src={photo.url} alt="Selected physique photo" fill unoptimized className="object-cover" />
                 </div>
                 <div className="space-y-2">
-                  <p className="text-xs leading-5 text-ink-3">Stored privately; shown only to you through links that expire after a few minutes.</p>
+                  <p className={HINT}>Stored privately; shown only to you through links that expire after a few minutes.</p>
                   <div className="flex gap-2">
                     <Button variant="secondary" size="sm" disabled={busy} startContent={<ImagePlus className="h-3.5 w-3.5" />} onClick={() => fileInputRef.current?.click()}>
                       Change
@@ -245,7 +247,7 @@ function CheckInSheetInner({ isOpen, onClose, checkIn = null, weightUnit, today,
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={busy}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-dashed border-line-strong text-[13px] font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-50 cursor-pointer"
+                className={cn(QUIET_ACTION, "w-full gap-2")}
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
                 {isResizing ? "Preparing photo…" : "Add a photo"}
@@ -264,7 +266,7 @@ function CheckInSheetInner({ isOpen, onClose, checkIn = null, weightUnit, today,
                 {activeEstimate && <AnalysisView analysis={activeEstimate.analysis} />}
               </SuggestedCard>
             ) : (
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => void runEstimate()}>
+              <Button variant="ghost" size="comfy" disabled={busy} onClick={() => void runEstimate()}>
                 Get an AI body-fat estimate
               </Button>
             )}

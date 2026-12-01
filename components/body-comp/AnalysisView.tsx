@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { HINT, META, NUMBER } from "@/components/ui/Metric";
 import type { CheckInAnalysisDTO } from "@/lib/body-comp/dto";
 
 type Analysis = Omit<CheckInAnalysisDTO, "generatedAt" | "modelUsed"> & { modelUsed?: string };
@@ -11,9 +12,11 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
       {(analysis.estimatedBodyFatPercent !== null || analysis.estimatedBodyFatRange) && (
         <p className="flex flex-wrap items-baseline gap-x-2">
           {analysis.estimatedBodyFatPercent !== null && (
-            <span className="font-mono text-[17px] font-semibold tabular-nums text-ink">~{analysis.estimatedBodyFatPercent}% body fat</span>
+            <span className="text-[17px] font-semibold text-ink">
+              <span className={NUMBER}>~{analysis.estimatedBodyFatPercent}%</span> body fat
+            </span>
           )}
-          {analysis.estimatedBodyFatRange && <span className="text-xs text-ink-3">Range {analysis.estimatedBodyFatRange}</span>}
+          {analysis.estimatedBodyFatRange && <span className={META}>Range {analysis.estimatedBodyFatRange}</span>}
         </p>
       )}
       {analysis.qualitativeNotes && <p className="text-[13px] leading-5 text-ink-2">{analysis.qualitativeNotes}</p>}
@@ -26,7 +29,7 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
       {analysis.muscleGroupHighlights.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Standout muscle groups">
           {analysis.muscleGroupHighlights.map((item, index) => (
-            <li key={index} className="rounded-chip border border-line bg-elevated px-2 py-0.5 text-xs text-ink-2">
+            <li key={index} className="rounded-chip border border-line bg-elevated px-2 py-0.5 text-[13px] leading-[18px] text-ink-2">
               {item}
             </li>
           ))}
@@ -42,7 +45,7 @@ export function AnalysisView({ analysis }: { analysis: Analysis }) {
           ))}
         </ul>
       )}
-      <p className="text-xs text-ink-3">An AI estimate, not a measurement{analysis.modelUsed ? ` · ${analysis.modelUsed}` : ""}.</p>
+      <p className={HINT}>An AI estimate, not a measurement{analysis.modelUsed ? ` · ${analysis.modelUsed}` : ""}.</p>
     </div>
   );
 }

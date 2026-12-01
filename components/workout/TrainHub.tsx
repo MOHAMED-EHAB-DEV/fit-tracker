@@ -3,12 +3,13 @@
 import React, { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, Copy, History, ListChecks, MoreHorizontal, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, MoreHorizontal, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
+import { META, ROW_LABEL } from "@/components/ui/Metric";
 import { MenuItem, MenuSeparator, Popover } from "@/components/ui/Popover";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Select } from "@/components/ui/Select";
@@ -28,6 +29,7 @@ import { formatVolume } from "@/lib/fitness/units";
 import { formatDateString, type WeekdayKey } from "@/lib/time";
 import { formatDuration, formatDurationShort } from "@/lib/workouts/calc";
 import { pluralize, relativeInstantLabel, toDateTimeLocalValue } from "@/lib/workouts/format";
+import { routineTag } from "@/lib/workouts/routine-tag";
 import { clearDraft, pruneDrafts } from "@/lib/workouts/session-state";
 import { cn } from "@/lib/utils";
 import type { RoutineDTO, RoutineSummaryDTO, SessionSummaryDTO, WeeklyScheduleDayDTO } from "@/lib/workouts/types";
@@ -63,17 +65,11 @@ const WEEKDAY_LABELS: Record<WeekdayKey, string> = {
   saturday: "Saturday",
 };
 
-/** A routine's name in the 7-day strip: "Upper body A" -> "UBA", "Legs" -> "Legs" (the full name is in the label and tooltip). */
-export function routineTag(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed.length <= 5) return trimmed;
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  if (words.length === 1) return trimmed.slice(0, 4);
-  return words
-    .slice(0, 3)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
-}
+export { routineTag } from "@/lib/workouts/routine-tag";
+
+/** A quiet text action (no box): "Start a different workout", "Empty workout". */
+const QUIET =
+  "inline-flex min-h-11 items-center justify-center gap-1 px-1 text-sm font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-50 cursor-pointer";
 
 /** The Train tab: today's workout, the week plan, routines. */
 export function TrainHub({ active, routines, schedule, weekDates, today, todayKey, weekSessions, templates }: TrainHubProps) {
@@ -268,7 +264,6 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
           }}
           onStart={start}
           onChoose={visibleRoutines.length > 0 ? () => setIsPickerOpen(true) : null}
-          onLogPast={openPastWorkout}
         />
 
         <WeekPlan
@@ -277,12 +272,25 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
           todayKey={todayKey}
           doneDates={doneDates}
           hasActive={Boolean(active && !active.isPastLog)}
+          routineNames={visibleRoutines.map((routine) => routine.name)}
           onEdit={setEditingDay}
         />
       </div>
 
       <section aria-labelledby="routines-title" className="space-y-2">
-        <SectionHeader id="routines-title" title="My routines" meta={visibleRoutines.length > 0 ? String(visibleRoutines.length) : undefined} />
+        <SectionHeader
+          id="routines-title"
+          size="md"
+          title="My routines"
+          trailing={
+            visibleRoutines.length > 0 ? (
+              <button type="button" onClick={openNewRoutine} aria-haspopup="dialog" className={cn(QUIET, "-my-2 text-ink")}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                New routine
+              </button>
+            ) : undefined
+          }
+        />
 
         {visibleRoutines.length === 0 ? (
           <EmptyState
@@ -300,33 +308,33 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
             }
           />
         ) : (
-          <>
-            <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-              {visibleRoutines.map((routine) => (
-                <RoutineRow
-                  key={routine.id}
-                  routine={routine}
-                  isActive={Boolean(active && active.routineId === routine.id)}
-                  lastDone={relativeInstantLabel(routine.lastPerformedAt, today, timezone)}
-                  isStarting={startKey === `start:${routine.id}`}
-                  disabled={isBusy}
-                  onStart={() => start({ routineId: routine.id }, `start:${routine.id}`)}
-                  onDuplicate={() => void duplicateRoutine(routine)}
-                  onDelete={() => routineDelete.remove(routine)}
-                />
-              ))}
-            </ul>
-            <button
-              type="button"
-              onClick={openNewRoutine}
-              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-control border border-dashed border-line-strong text-[13px] font-medium text-ink-2 transition-colors hover:text-ink hover:border-ink-3 cursor-pointer"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              New routine
-            </button>
-          </>
+          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+            {visibleRoutines.map((routine) => (
+              <RoutineRow
+                key={routine.id}
+                routine={routine}
+                isActive={Boolean(active && active.routineId === routine.id)}
+                lastDone={relativeInstantLabel(routine.lastPerformedAt, today, timezone)}
+                isStarting={startKey === `start:${routine.id}`}
+                disabled={isBusy}
+                onStart={() => start({ routineId: routine.id }, `start:${routine.id}`)}
+                onDuplicate={() => void duplicateRoutine(routine)}
+                onDelete={() => routineDelete.remove(routine)}
+              />
+            ))}
+          </ul>
         )}
       </section>
+
+      {/* Moved out of today's card: quiet, at the bottom of the page. */}
+      <div className="flex flex-wrap items-center justify-center gap-x-5 lg:col-span-2">
+        <button type="button" disabled={isBusy} onClick={() => start({}, "empty")} className={QUIET}>
+          {startKey === "empty" ? "Starting…" : "Empty workout"}
+        </button>
+        <button type="button" disabled={isBusy} onClick={openPastWorkout} className={QUIET}>
+          {startKey === "past" ? "Opening…" : "Log a past workout"}
+        </button>
+      </div>
 
       {/* Day plan */}
       <Sheet
@@ -397,14 +405,14 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
             isInvalid={Boolean(dialogError)}
             errorMessage={dialogError ?? undefined}
           />
-          <Button type="submit" size="lg" fullWidth isLoading={busy === "create"} disabled={isBusy}>
+          <Button type="submit" size="xl" fullWidth isLoading={busy === "create"} disabled={isBusy}>
             Create and add exercises
           </Button>
         </form>
 
         {templates.length > 0 && (
           <section aria-labelledby="templates-title" className="mt-5 space-y-2">
-            <SectionHeader as="h3" id="templates-title" title="Or start from a template" />
+            <SectionHeader as="h3" id="templates-title" size="md" title="Or start from a template" />
             <ul className="divide-y divide-line overflow-hidden rounded-control border border-line">
               {templates.map((template) => (
                 <li key={template.id}>
@@ -412,11 +420,11 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
                     type="button"
                     disabled={isBusy}
                     onClick={() => void createRoutine({ name: template.name, templateId: template.id }, `template:${template.id}`)}
-                    className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-start transition-colors hover:bg-elevated/60 disabled:opacity-50 cursor-pointer"
+                    className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start transition-colors hover:bg-elevated/60 disabled:opacity-50 cursor-pointer"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium text-ink">{template.name}</span>
-                      <span className="mt-0.5 block text-xs text-ink-3">
+                      <span className={cn(ROW_LABEL, "block")}>{template.name}</span>
+                      <span className={cn(META, "mt-0.5 block")}>
                         {pluralize(template.exerciseCount, "exercise")} · {template.description}
                       </span>
                     </span>
@@ -439,10 +447,12 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
         description="For a workout you already did. You enter the exercises and sets next."
         footer={
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => setIsPastOpen(false)}>
+            <Button variant="secondary" size="xl" className="text-section" onClick={() => setIsPastOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={startPastWorkout}>Continue</Button>
+            <Button size="xl" onClick={startPastWorkout}>
+              Continue
+            </Button>
           </div>
         }
       >
@@ -524,8 +534,11 @@ interface TodayBarProps {
   onStart: (input: StartInput, key: string) => void;
   /** Opens the routine picker; null when there are no routines to choose from. */
   onChoose: (() => void) | null;
-  onLogPast: () => void;
 }
+
+const LABEL = "text-[13px] leading-[18px] font-medium";
+const SUB = "text-sm text-ink-2";
+const TITLE = "truncate text-lg font-semibold tracking-[-0.015em] text-ink";
 
 /** What to do now: resume, start today's routine, or start any other one. */
 function TodayBar({
@@ -541,7 +554,6 @@ function TodayBar({
   onDiscard,
   onStart,
   onChoose,
-  onLogPast,
 }: TodayBarProps) {
   const elapsed = useElapsed(active && !active.isPastLog ? active.startedAt : null);
 
@@ -562,15 +574,12 @@ function TodayBar({
               </>
             )}
           </p>
-          <h2 className="truncate text-[15px] font-semibold text-ink">{active.name}</h2>
-          <p className="mt-0.5 text-xs text-ink-3">
-            <span className="font-mono tabular-nums">
-              {active.totals.completedSets} / {active.totals.totalSets}
-            </span>{" "}
-            sets
+          <h2 className={TITLE}>{active.name}</h2>
+          <p className={cn(SUB, "mt-0.5")}>
+            {active.totals.completedSets} of {pluralize(active.totals.totalSets, "set")}
           </p>
         </div>
-        <Button size="sm" startContent={<Play className="h-3.5 w-3.5" />} isLoading={isResuming} onClick={onResume}>
+        <Button size="comfy" startContent={<Play className="h-4 w-4" />} isLoading={isResuming} onClick={onResume}>
           Resume
         </Button>
         <Popover
@@ -600,111 +609,77 @@ function TodayBar({
   }
 
   const done = doneToday[0] ?? null;
-  let heading: React.ReactNode;
-  let primary: React.ReactNode = null;
+  const chooseLabel = done ? "Start another workout" : todayRoutine ? "Start a different workout" : "Choose a routine";
+  const choose = onChoose ? (
+    <button type="button" disabled={isBusy} aria-haspopup="dialog" onClick={onChoose} className={cn(QUIET, "w-full")}>
+      {chooseLabel}
+    </button>
+  ) : null;
 
   if (done) {
     const volume = volumeLabel(done);
-    heading = (
-      <>
-        <p className="mb-0.5 inline-flex items-center gap-1.5 text-xs font-medium text-ink-2">
-          <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
-          Done today
-        </p>
-        <h2 className="truncate text-[15px] font-semibold text-ink">{done.name}</h2>
-        <p className="mt-0.5 truncate text-xs text-ink-3">
-          {formatDurationShort(done.durationSec)} · {pluralize(done.totals.completedSets, "set")}
-          {volume ? ` · ${volume}` : ""}
-          {done.totals.prCount > 0 && <span className="text-warn"> · {pluralize(done.totals.prCount, "new record")}</span>}
-        </p>
-      </>
+    return (
+      <Surface as="section" aria-label="Today" className={cn(choose && "pb-1.5")}>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className={cn(LABEL, "mb-0.5 inline-flex items-center gap-1.5 text-ink-2")}>
+              <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+              Done today
+            </p>
+            <h2 className={TITLE}>{done.name}</h2>
+            <p className={cn(SUB, "mt-0.5 truncate")}>
+              {formatDurationShort(done.durationSec)} · {pluralize(done.totals.completedSets, "set")}
+              {volume ? ` · ${volume}` : ""}
+              {done.totals.prCount > 0 && <span className="text-warn"> · {pluralize(done.totals.prCount, "new record")}</span>}
+            </p>
+          </div>
+          <Link href={`/workouts/history/${done.id}`} className={buttonClasses({ variant: "secondary", size: "comfy" })}>
+            View
+          </Link>
+        </div>
+        {choose && <div className="mt-2">{choose}</div>}
+      </Surface>
     );
-    primary = (
-      <Link href={`/workouts/history/${done.id}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
-        View
-      </Link>
-    );
-  } else if (todayRoutine) {
-    heading = (
-      <>
-        <p className="mb-0.5 text-xs font-medium text-ink-3">Planned for today</p>
-        <h2 className="truncate text-[15px] font-semibold text-ink">{todayRoutine.name}</h2>
-        <p className="mt-0.5 text-xs text-ink-3">{pluralize(todayRoutine.exerciseCount, "exercise")}</p>
-      </>
-    );
-    primary =
-      todayRoutine.exerciseCount > 0 ? (
-        <Button
-          size="sm"
-          startContent={<Play className="h-3.5 w-3.5" />}
-          isLoading={startKey === "today"}
-          disabled={isBusy}
-          onClick={() => onStart({ routineId: todayRoutine.id }, "today")}
-        >
-          Start workout
-        </Button>
-      ) : (
-        <Link href={`/workouts/routines/${todayRoutine.id}`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
-          Add exercises
-        </Link>
-      );
-  } else if (isRestDay) {
-    heading = (
-      <>
-        <h2 className="text-[15px] font-semibold text-ink">Rest day</h2>
-        <p className="mt-0.5 text-xs text-ink-3">Recovery is part of training. You can still start a workout.</p>
-      </>
-    );
-  } else {
-    heading = (
-      <>
-        <h2 className="text-[15px] font-semibold text-ink">Nothing planned today</h2>
-        <p className="mt-0.5 text-xs text-ink-3">Start any routine, or an empty workout and add exercises as you go.</p>
-      </>
+  }
+
+  if (todayRoutine) {
+    return (
+      <Surface as="section" aria-label="Today" className={cn(choose && "pb-1.5")}>
+        <p className={cn(LABEL, "text-ink-2")}>Planned for today</p>
+        <h2 className={cn(TITLE, "mt-0.5")}>{todayRoutine.name}</h2>
+        <p className={cn(SUB, "mt-0.5 mb-3.5")}>{pluralize(todayRoutine.exerciseCount, "exercise")}</p>
+        {todayRoutine.exerciseCount > 0 ? (
+          <Button
+            size="xl"
+            fullWidth
+            isLoading={startKey === "today"}
+            disabled={isBusy}
+            onClick={() => onStart({ routineId: todayRoutine.id }, "today")}
+          >
+            Start workout
+          </Button>
+        ) : (
+          <Link
+            href={`/workouts/routines/${todayRoutine.id}`}
+            className={buttonClasses({ variant: "secondary", size: "comfy", fullWidth: true })}
+          >
+            Add exercises
+          </Link>
+        )}
+        {choose}
+      </Surface>
     );
   }
 
   return (
-    <Surface as="section" aria-label="Today" padded={false}>
-      <div className="flex items-center gap-3 p-3.5">
-        <div className="min-w-0 flex-1">{heading}</div>
-        {primary}
-      </div>
-      {onChoose && (
-        <button
-          type="button"
-          disabled={isBusy}
-          aria-haspopup="dialog"
-          onClick={onChoose}
-          className="flex min-h-11 w-full items-center gap-2 border-t border-line px-3.5 text-start text-[13px] font-medium text-ink transition-colors hover:bg-elevated/60 disabled:opacity-50 cursor-pointer"
-        >
-          <ListChecks className="h-4 w-4 shrink-0 text-ink-2" aria-hidden="true" />
-          <span className="flex-1">
-            {done ? "Start another workout" : todayRoutine ? "Start a different workout" : "Choose a routine"}
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
-        </button>
-      )}
-      <div className="grid grid-cols-2 border-t border-line">
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => onStart({}, "empty")}
-          className="flex min-h-11 items-center justify-center gap-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-elevated/60 hover:text-ink disabled:opacity-50 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          {startKey === "empty" ? "Starting…" : "Empty workout"}
-        </button>
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={onLogPast}
-          className="flex min-h-11 items-center justify-center gap-1.5 border-s border-line text-[13px] font-medium text-ink-2 transition-colors hover:bg-elevated/60 hover:text-ink disabled:opacity-50 cursor-pointer"
-        >
-          <History className="h-4 w-4" aria-hidden="true" />
-          {startKey === "past" ? "Opening…" : "Log a past workout"}
-        </button>
-      </div>
+    <Surface as="section" aria-label="Today" className={cn(choose && "pb-1.5")}>
+      <h2 className="text-base font-semibold text-ink">{isRestDay ? "Rest day" : "Nothing planned today"}</h2>
+      <p className={cn(SUB, "mt-0.5")}>
+        {isRestDay
+          ? "Recovery is part of training. You can still start a workout."
+          : "Start any routine, or an empty workout and add exercises as you go."}
+      </p>
+      {choose && <div className="mt-1.5">{choose}</div>}
     </Surface>
   );
 }
@@ -715,26 +690,27 @@ interface WeekPlanProps {
   todayKey: WeekdayKey;
   doneDates: ReadonlySet<string>;
   hasActive: boolean;
+  /** Every routine's name, so two routines never get the same tag. */
+  routineNames: string[];
   onEdit: (day: WeekdayKey) => void;
 }
 
 /** The week as seven cells: routine or rest, a bar when trained; tap a day to change it. */
-function WeekPlan({ days, weekDates, todayKey, doneDates, hasActive, onEdit }: WeekPlanProps) {
+function WeekPlan({ days, weekDates, todayKey, doneDates, hasActive, routineNames, onEdit }: WeekPlanProps) {
   return (
-    <Surface as="section" aria-labelledby="week-title" className="p-3.5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="week-title" className="text-[13px] font-semibold text-ink-2">
+    <Surface as="section" aria-labelledby="week-title" className="px-3 pt-3.5 pb-2.5">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h2 id="week-title" className="text-section font-semibold text-ink">
           Week plan
         </h2>
-        <span className="text-xs font-medium text-ink-3">Tap a day to assign</span>
+        <span className="text-[13px] leading-[18px] text-ink-2">Tap a day to assign</span>
       </div>
-      <ol className="mt-2.5 grid grid-cols-7 gap-[5px]">
+      <ol className="mt-2.5 grid grid-cols-7 gap-1">
         {days.map((day, index) => {
           const key = day.dayOfWeek as WeekdayKey;
           const date = weekDates[index];
           const isToday = key === todayKey;
           const trained = date ? doneDates.has(date) : false;
-          const isOpen = !day.routineId && !day.isRestDay;
           const name = WEEKDAY_LABELS[key];
           const status = day.routineName ?? (day.isRestDay ? "Rest day" : "Not planned");
           return (
@@ -746,32 +722,31 @@ function WeekPlan({ days, weekDates, todayKey, doneDates, hasActive, onEdit }: W
                 aria-label={`${name}${isToday ? ", today" : ""}: ${status}${trained ? ", trained" : ""}. Change`}
                 title={date ? `${formatDateString(date, { weekday: "long", month: "short", day: "numeric" })} · ${status}` : status}
                 className={cn(
-                  "flex min-h-[62px] w-full flex-col items-center justify-between gap-1 rounded-chip border px-0.5 py-[7px] transition-colors cursor-pointer",
-                  isToday
-                    ? "border-accent bg-accent-soft"
-                    : isOpen
-                      ? "border-dashed border-line-strong bg-transparent hover:bg-elevated/60"
-                      : "border-line bg-elevated hover:border-line-strong"
+                  "flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-chip border px-0.5 py-1.5 transition-colors cursor-pointer",
+                  isToday ? "border-accent" : "border-transparent hover:bg-elevated/60"
                 )}
               >
-                <span aria-hidden="true" className={cn("text-xs", isToday ? "font-semibold text-accent" : "text-ink-3")}>
+                <span
+                  aria-hidden="true"
+                  className={cn("text-[13px] leading-[18px]", isToday ? "font-semibold text-accent" : "text-ink-3")}
+                >
                   {name.slice(0, 1)}
                 </span>
                 {/* No side padding: a five-letter name ("Lower") has to fit a 375px phone. */}
                 <span aria-hidden="true" className="flex h-4 w-full items-center justify-center">
                   {day.routineName ? (
-                    <span className="truncate text-xs font-semibold text-ink">{routineTag(day.routineName)}</span>
+                    <span className="truncate text-xs font-medium text-ink">{routineTag(day.routineName, routineNames)}</span>
                   ) : day.isRestDay ? (
-                    <span className="text-xs text-ink-3">Rest</span>
+                    <span className="text-xs font-medium text-ink-3">Rest</span>
                   ) : (
-                    <Plus className="h-3 w-3 text-ink-3" />
+                    <Plus className="h-4 w-4 text-ink-3" />
                   )}
                 </span>
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "h-[3px] w-3 rounded-[2px]",
-                    trained ? "bg-ink" : isToday && hasActive ? "bg-accent" : isOpen ? "bg-transparent" : "bg-line-strong"
+                    "h-[3px] w-[18px] rounded-[2px]",
+                    trained ? "bg-ink" : isToday && hasActive ? "bg-accent" : "bg-transparent"
                   )}
                 />
               </button>
@@ -794,34 +769,32 @@ interface RoutineRowProps {
   onDelete: () => void;
 }
 
+/** "Last done Thursday", "Last done today", "Last done 6 days ago". */
+function lastDoneText(label: string): string {
+  return `Last done ${label === "Today" || label === "Yesterday" ? label.toLowerCase() : label}`;
+}
+
 /** One routine: the text opens the editor; Start and a menu on the right. */
 function RoutineRow({ routine, isActive, lastDone, isStarting, disabled, onStart, onDuplicate, onDelete }: RoutineRowProps) {
   const href = `/workouts/routines/${routine.id}`;
   return (
-    <li className="flex items-center gap-1 pe-1.5">
+    <li className="flex min-h-16 items-center gap-1 pe-1.5">
       <Link
         href={href}
-        className="min-w-0 flex-1 self-stretch px-3.5 py-3 transition-colors hover:bg-elevated/60 active:bg-elevated"
+        className="flex min-w-0 flex-1 flex-col justify-center self-stretch py-2.5 ps-4 pe-1 transition-colors hover:bg-elevated/60 active:bg-elevated"
       >
-        <span className="block truncate text-[15px] font-semibold text-ink">{routine.name}</span>
-        <span className="mt-0.5 block truncate text-xs text-ink-3">
-          <span className="font-mono tabular-nums">{routine.exerciseCount}</span>{" "}
-          {routine.exerciseCount === 1 ? "exercise" : "exercises"} ·{" "}
-          {isActive ? (
-            <span className="text-accent">In progress</span>
-          ) : lastDone ? (
-            `Last done ${lastDone.toLowerCase()}`
-          ) : (
-            "Not done yet"
-          )}
+        <span className="block truncate text-section font-semibold text-ink">{routine.name}</span>
+        <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-ink-2">
+          {pluralize(routine.exerciseCount, "exercise")} ·{" "}
+          {isActive ? <span className="text-accent">In progress</span> : lastDone ? lastDoneText(lastDone) : "Not done yet"}
         </span>
       </Link>
       {routine.exerciseCount === 0 ? (
-        <Link href={href} className={cn(buttonClasses({ variant: "secondary", size: "sm" }), "ms-2")}>
+        <Link href={href} className={cn(buttonClasses({ variant: "secondary", size: "comfy" }), "ms-2")}>
           Add exercises
         </Link>
       ) : (
-        <Button variant="secondary" size="sm" className="ms-2" isLoading={isStarting} disabled={disabled} onClick={onStart}>
+        <Button variant="secondary" size="comfy" className="ms-2" isLoading={isStarting} disabled={disabled} onClick={onStart}>
           Start
         </Button>
       )}
@@ -884,7 +857,7 @@ function DayOption({
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        "flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-start transition-colors cursor-pointer",
+        "flex min-h-13 w-full items-center gap-3 rounded-control px-3 py-2 text-start transition-colors cursor-pointer",
         selected ? "bg-elevated" : "hover:bg-elevated/60"
       )}
     >
@@ -898,8 +871,8 @@ function DayOption({
         {selected && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-ink">{label}</span>
-        {detail && <span className="block text-xs text-ink-3">{detail}</span>}
+        <span className={cn(ROW_LABEL, "block truncate")}>{label}</span>
+        {detail && <span className={cn(META, "block")}>{detail}</span>}
       </span>
     </button>
   );

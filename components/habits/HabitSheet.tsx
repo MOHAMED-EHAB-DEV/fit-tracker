@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import { Textarea } from "@/components/ui/Textarea";
+import { HINT } from "@/components/ui/Metric";
 import { cn } from "@/lib/utils";
 import { usePopover } from "@/hooks/usePopover";
 import { useFloatingPosition } from "@/hooks/useFloatingPosition";
@@ -25,7 +26,7 @@ const EmojiPicker = dynamic(() => import("@emoji-mart/react"), {
   loading: () => (
     <div role="status" className="flex h-full items-center justify-center gap-2 p-8 text-ink-3">
       <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-      <span className="text-xs">Loading emoji…</span>
+      <span className="text-[13px] leading-[18px]">Loading emoji…</span>
     </div>
   ),
 });
@@ -115,17 +116,17 @@ function HabitSheetInner({ isOpen, habit, onClose, onSaved, onArchive }: HabitSh
   const footer = (
     <div className="flex w-full items-center justify-between gap-2">
       {isEdit && habit && onArchive ? (
-        <Button variant="ghost" startContent={<Archive className="h-4 w-4" />} disabled={saving} onClick={() => onArchive(habit)}>
+        <Button variant="ghost" size="comfy" startContent={<Archive className="h-4 w-4" />} disabled={saving} onClick={() => onArchive(habit)}>
           Archive
         </Button>
       ) : (
         <span />
       )}
       <div className="flex items-center gap-2">
-        <Button variant="secondary" onClick={close} disabled={saving}>
+        <Button variant="secondary" size="xl" className="text-section" onClick={close} disabled={saving}>
           Cancel
         </Button>
-        <Button type="submit" form="habit-form" isLoading={saving} disabled={!color}>
+        <Button type="submit" size="xl" form="habit-form" isLoading={saving} disabled={!color}>
           {isEdit ? "Save" : "Create habit"}
         </Button>
       </div>
@@ -211,12 +212,12 @@ function HabitSheetInner({ isOpen, habit, onClose, onSaved, onArchive }: HabitSh
           maxLength={HABIT_DESCRIPTION_MAX}
           onChange={(event) => setDescription(event.target.value)}
           placeholder="Why it matters, or how you will do it"
-          description={description.length >= HABIT_DESCRIPTION_MAX * 0.8 ? `${description.length} / ${HABIT_DESCRIPTION_MAX}` : undefined}
+          description={description.length >= HABIT_DESCRIPTION_MAX * 0.8 ? `${description.length} of ${HABIT_DESCRIPTION_MAX}` : undefined}
         />
 
         <fieldset>
           <legend className="mb-1.5 text-[13px] font-medium text-ink-2">Colour</legend>
-          <p className="mb-2 text-xs text-ink-3">Shown as a thin bar next to the habit.</p>
+          <p className={cn(HINT, "mb-2")}>Shown as a thin bar next to the habit.</p>
           <div className="flex flex-wrap items-center gap-2">
             {HABIT_COLOR_PRESETS.map((preset) => {
               const selected = color === preset;
@@ -268,8 +269,8 @@ function HabitSheetInner({ isOpen, habit, onClose, onSaved, onArchive }: HabitSh
 
         <div aria-hidden="true" className="flex items-center gap-2.5 rounded-control border border-line bg-surface px-3 py-2.5">
           <span className="h-8 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: previewColor }} />
-          <span className="text-sm leading-none">{emoji || DEFAULT_HABIT_EMOJI}</span>
-          <span className="truncate text-sm font-medium text-ink">{trimmedName || "Habit name"}</span>
+          <span className="text-section leading-none">{emoji || DEFAULT_HABIT_EMOJI}</span>
+          <span className="truncate text-section font-medium text-ink">{trimmedName || "Habit name"}</span>
         </div>
       </form>
     </Sheet>

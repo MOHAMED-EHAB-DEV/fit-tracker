@@ -10,7 +10,9 @@ import { SuggestedCard } from "@/components/ui/SuggestedCard";
 import { Textarea } from "@/components/ui/Textarea";
 import { CATEGORY_CONFIG, HabitOption, PlannedEventItem, RECURRENCE_OPTIONS, RecurrenceType, readApiResponse } from "./types";
 import type { AiPlanEvent } from "@/lib/planner/ai-plan";
+import { META } from "@/components/ui/Metric";
 import { formatDateString } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
 const REPEAT_OPTIONS: SelectOption<RecurrenceType>[] = RECURRENCE_OPTIONS.map((option) => ({
   value: option.value,
@@ -148,19 +150,20 @@ export default function PlanMyDaySheet({
   };
 
   const footer = isGenerating ? (
-    <Button variant="secondary" fullWidth onClick={cancelGenerate}>
+    <Button variant="secondary" size="xl" className="text-section" fullWidth onClick={cancelGenerate}>
       Cancel
     </Button>
   ) : suggestions === null ? (
-    <Button size="lg" fullWidth startContent={<Sparkles className="h-4 w-4" />} onClick={() => void generate()}>
+    <Button size="xl" fullWidth startContent={<Sparkles className="h-4 w-4" />} onClick={() => void generate()}>
       Suggest a plan
     </Button>
   ) : pending.length > 0 ? (
     <div className="grid w-full grid-cols-[auto_1fr] gap-2">
-      <Button variant="ghost" disabled={busy} onClick={() => void generate()}>
+      <Button variant="ghost" size="comfy" disabled={busy} onClick={() => void generate()}>
         Regenerate
       </Button>
       <Button
+        size="xl"
         isLoading={applyingKey === "all"}
         disabled={busy}
         onClick={() => void accept(pending, replace ? Array.from(replaceIds) : [])}
@@ -174,10 +177,12 @@ export default function PlanMyDaySheet({
     </div>
   ) : (
     <div className="grid w-full grid-cols-2 gap-2">
-      <Button variant="secondary" onClick={() => void generate()}>
+      <Button variant="secondary" size="xl" className="text-section" onClick={() => void generate()}>
         Suggest again
       </Button>
-      <Button onClick={close}>Done</Button>
+      <Button size="xl" onClick={close}>
+        Done
+      </Button>
     </div>
   );
 
@@ -227,18 +232,18 @@ export default function PlanMyDaySheet({
                       onAccept={() => void accept([item], [])}
                       onDismiss={() => setSuggestions((current) => (current ?? []).filter((entry) => entry.key !== item.key))}
                     >
-                      <p className="font-mono text-xs tabular-nums text-ink-2">
+                      <p className={cn(META, "tabular-nums")}>
                         {item.event.startTime}
                         {item.event.endTime ? ` – ${item.event.endTime}` : ""}
                       </p>
                       <p className="mt-0.5 text-[15px] font-semibold text-ink">{item.event.title}</p>
                       {item.event.description && <p className="mt-0.5 text-[13px] leading-5 text-ink-2">{item.event.description}</p>}
                       {habits.length > 0 && (
-                        <p className="mt-1 text-xs text-ink-3">Ticks {habits.map((habit) => `${habit.emoji} ${habit.name}`).join(", ")}</p>
+                        <p className={cn(META, "mt-1")}>Ticks {habits.map((habit) => `${habit.emoji} ${habit.name}`).join(", ")}</p>
                       )}
                       {item.state === "suggested" && (
                         <div className="mt-2 flex items-center gap-2">
-                          <span className="text-xs text-ink-3">Repeats</span>
+                          <span className={META}>Repeats</span>
                           <Select<RecurrenceType>
                             ariaLabel={`Repeats: ${item.event.title}`}
                             options={REPEAT_OPTIONS}
@@ -281,7 +286,7 @@ export default function PlanMyDaySheet({
                           }
                           label={
                             <span className="flex min-w-0 items-center gap-2">
-                              <span className="font-mono text-xs tabular-nums text-ink-3">{item.startTime}</span>
+                              <span className={cn(META, "tabular-nums")}>{item.startTime}</span>
                               <span className="truncate">{item.title}</span>
                             </span>
                           }

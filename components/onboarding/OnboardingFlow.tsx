@@ -247,15 +247,14 @@ export function OnboardingFlow({ userName, initialWeightUnit }: OnboardingFlowPr
           <span className="h-11 w-9" aria-hidden="true" />
         )}
         <div className="flex-1">
-          <p className="text-[13px] text-ink-2">
-            Step <span className="font-mono tabular-nums">{step + 1}</span> of{" "}
-            <span className="font-mono tabular-nums">{STEP_TITLES.length}</span>
+          <p className="text-[13px] leading-[18px] text-ink-2">
+            Step {step + 1} of {STEP_TITLES.length}
           </p>
           <ProgressTrack value={step + 1} max={STEP_TITLES.length} tone="accent" label="Setup progress" className="mt-1.5" />
         </div>
         <Button
           variant="ghost"
-          size="sm"
+          size="comfy"
           disabled={isSigningOut}
           onClick={() => {
             setIsSigningOut(true);
@@ -471,7 +470,7 @@ export function OnboardingFlow({ userName, initialWeightUnit }: OnboardingFlowPr
               {formError}
             </p>
           )}
-          <Button type="submit" size="lg" className="w-full" isLoading={isSaving}>
+          <Button type="submit" size="xl" className="w-full" isLoading={isSaving}>
             {step === STEP_TITLES.length - 1 ? "Finish" : "Continue"}
           </Button>
         </div>

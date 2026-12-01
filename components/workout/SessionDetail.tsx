@@ -7,13 +7,14 @@ import { ArrowLeft, ChevronRight, ListPlus, Pencil, Repeat, Trash2, Trophy } fro
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { META, METRIC_ROW, NUMBER, PlainValue, ROW_LABEL } from "@/components/ui/Metric";
 import { useToast } from "@/components/ui/Toast";
 import { ExerciseDetailSheet } from "@/components/workout/ExerciseDetailSheet";
 import { useStartWorkout } from "@/components/workout/useStartWorkout";
 import { useUser } from "@/context/UserContext";
 import { api, errorMessage } from "@/lib/client/api";
 import { markDashboardStale } from "@/lib/dashboard/stale";
-import { formatVolume } from "@/lib/fitness/units";
+import { fromKg } from "@/lib/fitness/units";
 import { formatDateString, formatTimeInZone } from "@/lib/time";
 import { formatDurationShort } from "@/lib/workouts/calc";
 import { PR_KIND_LABELS, describeSet, pluralize, setOrdinals } from "@/lib/workouts/format";
@@ -82,29 +83,37 @@ export function SessionDetail({ session, active }: SessionDetailProps) {
         </Link>
         <div className="min-w-0 flex-1 pt-1.5">
           <h2 className="break-words text-title font-semibold text-ink">{session.name}</h2>
-          <p className="mt-0.5 text-[13px] text-ink-2">
+          <p className={cn(META, "mt-0.5")}>
             {formatDateString(session.localDate, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} ·{" "}
-            <span className="font-mono tabular-nums">{formatTimeInZone(session.startedAt, timezone)}</span>
+            {formatTimeInZone(session.startedAt, timezone)}
           </p>
         </div>
       </header>
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-card border border-line bg-surface sm:grid-cols-4 [&>div]:border-line max-sm:[&>div:nth-child(2n)]:border-s max-sm:[&>div:nth-child(n+3)]:border-t sm:[&>div+div]:border-s">
-        <Stat label="Time" value={formatDurationShort(session.durationSec)} />
-        <Stat label="Sets" value={String(session.totals.completedSets)} />
-        <Stat label="Volume" value={formatVolume(session.totals.volumeKg, weightUnit)} />
-        <Stat label="Active calories" value={`${session.totals.calories} kcal`} />
+      <dl className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <Stat label="Time" value={<PlainValue value={formatDurationShort(session.durationSec)} />} />
+        <Stat label="Sets" value={<PlainValue value={session.totals.completedSets} />} />
+        <Stat
+          label="Volume"
+          value={
+            <PlainValue
+              value={Math.round(fromKg(session.totals.volumeKg || 0, weightUnit, 0)).toLocaleString("en-US")}
+              unit={weightUnit}
+            />
+          }
+        />
+        <Stat label="Active calories" value={<PlainValue value={session.totals.calories.toLocaleString("en-US")} unit="kcal" />} />
       </dl>
 
       {session.totals.prCount > 0 && (
-        <p className="flex items-center gap-2 rounded-control border border-line bg-surface px-3.5 py-2.5 text-[13px] font-medium text-warn">
+        <p className="flex items-center gap-2 rounded-control border border-line bg-surface px-4 py-2.5 text-[13px] leading-[18px] font-medium text-warn">
           <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />
           {pluralize(session.totals.prCount, "personal record")} in this workout
         </p>
       )}
 
       {session.notes && (
-        <p className="whitespace-pre-wrap rounded-control border border-line bg-surface px-3.5 py-2.5 text-sm leading-5 text-ink-2">
+        <p className="whitespace-pre-wrap rounded-control border border-line bg-surface px-4 py-2.5 text-sm leading-5 text-ink-2">
           {session.notes}
         </p>
       )}
@@ -118,27 +127,27 @@ export function SessionDetail({ session, active }: SessionDetailProps) {
                 type="button"
                 onClick={() => setDetailExerciseId(exercise.exerciseId)}
                 aria-haspopup="dialog"
-                className="flex w-full items-center gap-3 px-3.5 py-3 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
+                className="flex min-h-13 w-full items-center gap-3 px-4 py-2 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold text-ink">
-                    <span className="font-mono tabular-nums text-ink-3">{index + 1}. </span>
+                  <span className="block text-section font-semibold text-ink">
+                    <span className="tabular-nums text-ink-3">{index + 1}. </span>
                     {exercise.name}
                   </span>
-                  <span className="mt-0.5 block text-xs capitalize text-ink-3">{exercise.primaryMuscle}</span>
+                  <span className={cn(META, "mt-0.5 block capitalize")}>{exercise.primaryMuscle}</span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
               </button>
-              {exercise.notes && <p className="px-3.5 pb-2 text-[13px] leading-5 text-ink-2">{exercise.notes}</p>}
+              {exercise.notes && <p className={cn(META, "px-4 pb-2")}>{exercise.notes}</p>}
               <ol className="divide-y divide-line border-t border-line">
                 {exercise.sets.map((set, setIndex) => {
                   const ordinal = ordinals[setIndex];
                   const label = SET_TYPE_LABELS[set.type];
                   return (
-                    <li key={set.id} className="flex min-h-11 items-center gap-3 px-3.5 py-2">
+                    <li key={set.id} className="flex min-h-13 items-center gap-3 px-4 py-2">
                       <span
                         className={cn(
-                          "grid h-7 w-7 shrink-0 place-items-center rounded-chip border border-line bg-elevated font-mono text-xs font-semibold tabular-nums",
+                          "grid h-7 w-7 shrink-0 place-items-center rounded-chip border border-line bg-elevated text-[13px] font-semibold tabular-nums",
                           set.type === "working" ? "text-ink-2" : "text-ink-3"
                         )}
                         title={label.label}
@@ -146,10 +155,14 @@ export function SessionDetail({ session, active }: SessionDetailProps) {
                         {set.type === "working" ? ordinal : label.short}
                         <span className="sr-only"> {label.label}</span>
                       </span>
-                      <span className="font-mono text-sm font-medium tabular-nums text-ink">{describeSet(set, exercise.unit)}</span>
-                      {set.rpe != null && <span className="font-mono text-xs tabular-nums text-ink-3">RPE {set.rpe}</span>}
+                      <span className={cn(NUMBER, "shrink-0 whitespace-nowrap text-section font-medium text-ink")}>{describeSet(set, exercise.unit)}</span>
+                      {set.rpe != null && (
+                        <span className={cn(META, "shrink-0 whitespace-nowrap")}>
+                          RPE <span className={NUMBER}>{set.rpe}</span>
+                        </span>
+                      )}
                       {set.prKinds.length > 0 && (
-                        <span className="ms-auto flex min-w-0 items-center gap-1 text-xs font-medium text-warn">
+                        <span className="ms-auto flex min-w-0 items-center gap-1 text-[13px] leading-[18px] font-medium text-warn">
                           <Trophy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span className="truncate">{set.prKinds.map((kind) => PR_KIND_LABELS[kind]).join(", ")}</span>
                         </span>
@@ -166,7 +179,7 @@ export function SessionDetail({ session, active }: SessionDetailProps) {
       <section aria-label="Actions" className="grid grid-cols-2 gap-2">
         <Button
           className="col-span-2"
-          size="lg"
+          size="xl"
           startContent={<Repeat className="h-4 w-4" />}
           isLoading={starter.busyKey === "repeat" || starter.isNavigating}
           disabled={starter.isBusy}
@@ -174,12 +187,14 @@ export function SessionDetail({ session, active }: SessionDetailProps) {
         >
           Do again
         </Button>
-        <Link href={`/workouts/session/${session.id}`} className={buttonClasses({ variant: "secondary" })}>
+        <Link href={`/workouts/session/${session.id}`} className={buttonClasses({ variant: "secondary", size: "xl", className: "text-section" })}>
           <Pencil className="h-4 w-4" aria-hidden="true" />
           Edit
         </Link>
         <Button
           variant="secondary"
+          size="xl"
+          className="text-section"
           startContent={<ListPlus className="h-4 w-4" />}
           isLoading={isSavingRoutine}
           onClick={() => void saveAsRoutine()}
@@ -188,6 +203,7 @@ export function SessionDetail({ session, active }: SessionDetailProps) {
         </Button>
         <Button
           variant="ghost"
+          size="comfy"
           className="col-span-2 text-danger hover:text-danger"
           startContent={<Trash2 className="h-4 w-4" />}
           onClick={() => {
@@ -218,11 +234,12 @@ export function SessionDetail({ session, active }: SessionDetailProps) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** One total of the workout: label left, value right. */
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="min-w-0 px-3.5 py-2.5">
-      <dt className="text-xs text-ink-3">{label}</dt>
-      <dd className="truncate font-mono text-lg font-semibold tabular-nums text-ink">{value}</dd>
+    <div className={METRIC_ROW}>
+      <dt className={cn(ROW_LABEL, "truncate")}>{label}</dt>
+      <dd className="shrink-0">{value}</dd>
     </div>
   );
 }

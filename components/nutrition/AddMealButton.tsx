@@ -25,7 +25,7 @@ export function AddMealButton({ dateString, mode = "manual", className, children
       {children ? (
         children(show)
       ) : (
-        <Button className={className} startContent={<Plus className="h-4 w-4" />} onClick={show}>
+        <Button className={className} size="xl" startContent={<Plus className="h-4 w-4" />} onClick={show}>
           Log meal
         </Button>
       )}

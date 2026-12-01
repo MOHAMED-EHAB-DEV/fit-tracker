@@ -37,18 +37,18 @@ export function HabitRow({ habit, isChecked, isPending = false, disabledReason =
   const doneDays = strip.filter((day) => day.done).length;
 
   return (
-    <li className="flex items-center gap-2 pe-3">
+    <li className="flex items-center gap-2 pe-4">
       <button
         type="button"
         onClick={() => onEdit(habit)}
         aria-haspopup="dialog"
         aria-label={`${habit.name}. Edit`}
-        className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5 py-2.5 ps-3 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
+        className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 ps-4 text-start transition-colors hover:bg-elevated/60 cursor-pointer"
       >
         <span aria-hidden="true" className="h-8 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: color }} />
         <span className="min-w-0">
-          <span className={cn("flex min-w-0 items-center gap-1.5 text-sm font-medium", isChecked ? "text-ink-2" : "text-ink")}>
-            <span aria-hidden="true" className="text-sm leading-none">
+          <span className={cn("flex min-w-0 items-center gap-1.5 text-section font-medium", isChecked ? "text-ink-2" : "text-ink")}>
+            <span aria-hidden="true" className="text-section leading-none">
               {habit.emoji || DEFAULT_HABIT_EMOJI}
             </span>
             <span className="truncate">{habit.name}</span>

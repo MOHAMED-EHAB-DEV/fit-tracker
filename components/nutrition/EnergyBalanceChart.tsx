@@ -9,6 +9,7 @@ import { AxisBottom, AxisLeft } from "@visx/axis";
 import { GridRows } from "@visx/grid";
 import { TooltipWithBounds, defaultStyles, useTooltip } from "@visx/tooltip";
 import { localPoint } from "@visx/event";
+import { HINT, META, METRIC_ROW, PlainValue, ROW_LABEL } from "@/components/ui/Metric";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { CHART_COLORS, CHART_FONT, CHART_STROKE } from "@/lib/ui/chart-theme";
 import { balanceTone, goalLabel, summarizeEnergy, type EnergyDay, type Goal } from "@/lib/dashboard/energy";
@@ -237,7 +238,7 @@ function ChartInner({ width, height, data, viewMode }: { width: number; height: 
           left={tooltipLeft}
           style={{ ...defaultStyles, backgroundColor: "transparent", border: "none", boxShadow: "none", padding: 0, pointerEvents: "none" }}
         >
-          <div className="glass-float min-w-44 space-y-1.5 rounded-control px-3 py-2.5 text-xs text-ink-2">
+          <div className={cn("glass-float min-w-48 space-y-1.5 rounded-control px-3 py-2.5", META)}>
             <p className="border-b border-line pb-1.5 font-semibold text-ink">
               {tooltipData.fullDateLabel}
               {tooltipData.isToday && <span className="ms-1 font-normal text-accent">so far</span>}
@@ -246,26 +247,23 @@ function ChartInner({ width, height, data, viewMode }: { width: number; height: 
               <p className="text-ink-3">No food logged.</p>
             ) : (
               <>
-                <p className="flex justify-between gap-3">
+                <p className="flex items-baseline justify-between gap-3">
                   <span>Calories in</span>
-                  <span className="font-mono tabular-nums text-ink">{tooltipData.caloriesIn.toLocaleString()} kcal</span>
+                  <PlainValue value={tooltipData.caloriesIn.toLocaleString()} unit="kcal" />
                 </p>
                 {tooltipData.caloriesOut !== null && (
-                  <p className="flex justify-between gap-3">
+                  <p className="flex items-baseline justify-between gap-3">
                     <span>Calories out</span>
-                    <span className="font-mono tabular-nums text-ink">{tooltipData.caloriesOut.toLocaleString()} kcal</span>
+                    <PlainValue value={tooltipData.caloriesOut.toLocaleString()} unit="kcal" />
                   </p>
                 )}
                 {tooltipData.net !== null && (
-                  <p className="flex justify-between gap-3 border-t border-line pt-1">
+                  <p className="flex items-baseline justify-between gap-3 border-t border-line pt-1">
                     <span>Net</span>
-                    <span className="font-mono tabular-nums text-ink">
-                      {tooltipData.net > 0 ? "+" : ""}
-                      {tooltipData.net.toLocaleString()} kcal
-                    </span>
+                    <PlainValue value={`${tooltipData.net > 0 ? "+" : ""}${tooltipData.net.toLocaleString()}`} unit="kcal" />
                   </p>
                 )}
-                <p className="flex justify-between pt-0.5 font-mono tabular-nums text-ink-3">
+                <p className="flex justify-between gap-2 pt-0.5">
                   <span>P {tooltipData.protein ?? 0}g</span>
                   <span>C {tooltipData.carbs ?? 0}g</span>
                   <span>F {tooltipData.fat ?? 0}g</span>
@@ -302,21 +300,20 @@ export function EnergyBalanceChart({ data, goal, targetCalories, tdee, className
       ? "Log meals to see your balance."
       : `From ${summary.daysCounted} logged day${summary.daysCounted === 1 ? "" : "s"}${summary.includesToday ? ", today so far" : ""}. Burned = your TDEE, or more on active days.`;
 
-  const cells: Array<{ label: string; value: string; unit?: string; tone?: string }> = [
-    { label: "Avg in", value: summary.avgIn !== null ? summary.avgIn.toLocaleString() : "—", unit: "kcal" },
-    { label: "Avg burned", value: summary.avgOut !== null ? summary.avgOut.toLocaleString() : "—", unit: "kcal" },
+  const cells: Array<{ label: string; value: string | null; tone: "ink" | "ok" | "warn" }> = [
+    { label: "Avg in", value: summary.avgIn !== null ? summary.avgIn.toLocaleString() : null, tone: "ink" },
+    { label: "Avg burned", value: summary.avgOut !== null ? summary.avgOut.toLocaleString() : null, tone: "ink" },
     {
       label: "Net",
-      value: summary.net !== null ? `${summary.net > 0 ? "+" : ""}${summary.net.toLocaleString()}` : "—",
-      unit: "kcal",
-      tone: tone === "good" ? "text-ok" : tone === "off" ? "text-warn" : "text-ink",
+      value: summary.net !== null ? `${summary.net > 0 ? "+" : ""}${summary.net.toLocaleString()}` : null,
+      tone: tone === "good" ? "ok" : tone === "off" ? "warn" : "ink",
     },
   ];
 
   return (
     <section aria-labelledby={headingId} className={cn("overflow-hidden rounded-card border border-line bg-surface", className)}>
-      <header className="flex items-center justify-between gap-3 px-3.5 pt-3">
-        <h2 id={headingId} className="text-[13px] font-semibold text-ink-2">
+      <header className="flex items-center justify-between gap-3 px-4 pt-3">
+        <h2 id={headingId} className="text-section font-semibold text-ink">
           Energy balance
         </h2>
         <SegmentedControl<ViewMode>
@@ -330,24 +327,28 @@ export function EnergyBalanceChart({ data, goal, targetCalories, tdee, className
         />
       </header>
 
-      <dl className="mt-2.5 grid grid-cols-3 divide-x divide-line border-y border-line">
-        {cells.map((cell) => (
-          <div key={cell.label} className="min-w-0 px-3.5 py-2.5">
-            <dt className="text-xs text-ink-3">{cell.label}</dt>
-            <dd className={cn("truncate font-mono text-[15px] font-semibold tabular-nums", cell.tone ?? "text-ink")}>
-              {cell.value}
-              {cell.unit && <span className="text-xs font-normal text-ink-3"> {cell.unit}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {/* With no logged day every row would be a dash: the sentence below says so. */}
+      {summary.daysCounted > 0 ? (
+        <dl className="mt-2.5 divide-y divide-line border-y border-line">
+          {cells.map((cell) => (
+            <div key={cell.label} className={METRIC_ROW}>
+              <dt className={cn("truncate", ROW_LABEL)}>{cell.label}</dt>
+              <dd className="shrink-0">
+                {cell.value === null ? "—" : <PlainValue value={cell.value} unit="kcal" tone={cell.tone} />}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <div className="mt-2.5 border-t border-line" />
+      )}
 
-      <div className="space-y-2 px-3.5 pb-3.5 pt-3">
-        <p className="text-xs leading-5 text-ink-3">
+      <div className="space-y-2 px-4 pb-3.5 pt-3">
+        <p className={HINT}>
           <span className="font-medium text-ink-2">{goalLabel(goal, targetCalories, tdee)}.</span> {basis}
         </p>
         <figure aria-label="Calories eaten and burned each day of the week" className="flex h-56 w-full flex-col sm:h-64">
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3.5 gap-y-1 pb-1 text-xs text-ink-3">
+          <div className={cn("flex shrink-0 flex-wrap items-center justify-end gap-x-3.5 gap-y-1 pb-1", META)}>
             {viewMode === "energy" ? (
               <>
                 <span className="flex items-center gap-1.5">

@@ -15,6 +15,7 @@ interface WeekStripProps {
 /**
  * Plan › Schedule: the selected day's week as seven cells (today in accent,
  * the selected day filled), with the previous and next week at the ends.
+ * No outline: it sits directly under the page tabs.
  */
 export function WeekStrip({ selectedDate, today, weekStartDay, onSelectDate }: WeekStripProps) {
   const days = weekDatesOf(selectedDate, weekStartDay);
@@ -24,7 +25,7 @@ export function WeekStrip({ selectedDate, today, weekStartDay, onSelectDate }: W
   })}`;
 
   return (
-    <nav aria-label={`Week of ${range}`} className="flex items-stretch gap-1 rounded-control border border-line bg-surface p-1">
+    <nav aria-label={`Week of ${range}`} className="flex items-stretch gap-1 p-1">
       <button
         type="button"
         onClick={() => onSelectDate(addDays(selectedDate, -7))}
@@ -51,14 +52,14 @@ export function WeekStrip({ selectedDate, today, weekStartDay, onSelectDate }: W
               >
                 <span
                   aria-hidden="true"
-                  className={cn("text-xs", isSelected ? "text-ink-inverse" : isToday ? "font-semibold text-accent" : "text-ink-3")}
+                  className={cn("text-[13px] leading-[18px]", isSelected ? "text-ink-inverse" : isToday ? "font-semibold text-accent" : "text-ink-3")}
                 >
                   {formatDateString(day, { weekday: "narrow" })}
                 </span>
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "font-mono text-sm font-medium tabular-nums",
+                    "text-section font-medium tabular-nums",
                     isSelected ? "text-ink-inverse" : isToday ? "text-accent" : "text-ink"
                   )}
                 >

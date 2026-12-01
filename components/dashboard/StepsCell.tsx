@@ -2,21 +2,17 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { NumberField } from "@/components/ui/NumberField";
-import { ProgressTrack } from "@/components/ui/ProgressTrack";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import { LedgerLabel, LedgerValue } from "@/components/dashboard/FuelLedger";
+import { LEDGER_ROW, MetricLine, PlainValue, RowBar } from "@/components/dashboard/FuelLedger";
+import { cn } from "@/lib/utils";
 import { useLiveToday } from "@/components/habits/useLiveToday";
 import { useNativeStepTracker } from "@/hooks/useNativeStepTracker";
 import { api, errorMessage } from "@/lib/client/api";
 import { MAX_DAILY_STEPS } from "@/lib/validation/steps";
-
-function compactGoal(goal: number): string {
-  return goal >= 1000 && goal % 1000 === 0 ? `${goal / 1000}k` : goal.toLocaleString();
-}
 
 export interface StepsCellProps {
   storedSteps: number;
@@ -26,8 +22,9 @@ export interface StepsCellProps {
 }
 
 /**
- * Steps in the Today ledger. In the Android app the phone's pedometer counts
- * and a tap refreshes it; on the web a tap opens a sheet to enter the day's total.
+ * The Steps row of the Today ledger. In the Android app the phone's pedometer
+ * counts and a tap refreshes it; on the web a tap opens a sheet to enter the
+ * day's total.
  */
 export function StepsCell({ storedSteps, goal, todayStr, timeZone }: StepsCellProps) {
   const router = useRouter();
@@ -41,7 +38,6 @@ export function StepsCell({ storedSteps, goal, todayStr, timeZone }: StepsCellPr
   // Live pedometer steps belong to the device's current day; never mix them into yesterday's numbers.
   const steps = liveToday !== todayStr ? storedSteps : Math.max(storedSteps, liveSteps);
   const hasGoal = goal !== null && goal > 0;
-  const value = <LedgerValue value={steps.toLocaleString()} goal={hasGoal ? compactGoal(goal) : undefined} />;
 
   const save = async () => {
     if (draft === null) return;
@@ -59,8 +55,7 @@ export function StepsCell({ storedSteps, goal, todayStr, timeZone }: StepsCellPr
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-[5px] px-3 py-2.5">
-      <LedgerLabel>Steps</LedgerLabel>
+    <>
       <button
         type="button"
         onClick={() => {
@@ -77,12 +72,21 @@ export function StepsCell({ storedSteps, goal, todayStr, timeZone }: StepsCellPr
             ? `Steps ${steps.toLocaleString()}${hasGoal ? ` of ${goal.toLocaleString()}` : ""}. Refresh from the pedometer`
             : `Steps ${steps.toLocaleString()}${hasGoal ? ` of ${goal.toLocaleString()}` : ""}. Enter today's steps`
         }
-        className="-my-1 -ms-1 inline-flex items-center gap-1.5 self-start rounded-chip px-1 py-1 text-start transition-colors hover:bg-elevated cursor-pointer disabled:cursor-wait"
+        className={cn(LEDGER_ROW, "text-start transition-colors hover:bg-elevated/60 cursor-pointer disabled:cursor-wait")}
       >
-        {value}
-        {isNative && isSyncing && <RefreshCw className="h-3 w-3 animate-spin text-ink-3" aria-hidden="true" />}
+        <span className="flex min-w-0 flex-1 flex-col gap-2">
+          <MetricLine
+            label="Steps"
+            value={<PlainValue value={steps.toLocaleString()} goal={hasGoal ? goal.toLocaleString() : undefined} />}
+          />
+          <RowBar value={steps} max={hasGoal ? goal : null} />
+        </span>
+        {isNative ? (
+          <RefreshCw className={cn("h-4 w-4 shrink-0 text-ink-3", isSyncing && "animate-spin")} aria-hidden="true" />
+        ) : (
+          <ChevronRight className="h-4 w-4 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden="true" />
+        )}
       </button>
-      {hasGoal && <ProgressTrack value={steps} max={goal} size="sm" />}
 
       {!isNative && (
         <Sheet
@@ -93,10 +97,10 @@ export function StepsCell({ storedSteps, goal, todayStr, timeZone }: StepsCellPr
           size="sm"
           footer={
             <>
-              <Button variant="secondary" onClick={() => setIsSheetOpen(false)} disabled={isSaving}>
+              <Button variant="secondary" size="xl" className="text-section" onClick={() => setIsSheetOpen(false)} disabled={isSaving}>
                 Cancel
               </Button>
-              <Button onClick={() => void save()} isLoading={isSaving} disabled={draft === null}>
+              <Button size="xl" onClick={() => void save()} isLoading={isSaving} disabled={draft === null}>
                 Save
               </Button>
             </>
@@ -112,7 +116,7 @@ export function StepsCell({ storedSteps, goal, todayStr, timeZone }: StepsCellPr
           />
         </Sheet>
       )}
-    </div>
+    </>
   );
 }
 

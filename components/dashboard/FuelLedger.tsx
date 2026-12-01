@@ -1,153 +1,147 @@
 import React from "react";
 import Link from "next/link";
 import { ProgressTrack } from "@/components/ui/ProgressTrack";
+import { METRIC_ROW, MetricLine, NUMBER, PlainValue, RowBar } from "@/components/ui/Metric";
 import { goalProgress } from "@/lib/dashboard/metrics";
 import { cn } from "@/lib/utils";
+
+/** One macro in the ledger: eaten today against its target (null: no target). */
+export interface LedgerMacro {
+  key: string;
+  label: string;
+  value: number;
+  target: number | null;
+}
 
 export interface FuelLedgerProps {
   caloriesIn: number;
   targetCalories: number | null;
-  proteinG: number;
-  targetProteinG: number | null;
-  carbsG: number;
-  fatG: number;
-  /** Today shows steps and water in the bottom row; Eat shows water only. */
-  steps?: React.ReactNode;
-  water?: React.ReactNode;
-  /** "today" or another day's label, for screen readers. */
+  /** Today shows protein; Eat shows protein, carbs, fat and fibre. */
+  macros: LedgerMacro[];
+  /** "rows" (Today): one row each. "grid" (Eat): two by two. */
+  macroLayout?: "rows" | "grid";
+  /** Rows under the macros (water, steps, meals), each a ledger row. */
+  children?: React.ReactNode;
+  /** "today", "yesterday" or another day's label ("Sat, Nov 21"). */
   dayLabel?: string;
   className?: string;
 }
 
-const NUMBER = "font-mono tabular-nums";
+export { NUMBER, PlainValue, MetricLine, RowBar } from "@/components/ui/Metric";
 
-export function LedgerLabel({ children }: { children: React.ReactNode }) {
-  return <span className="text-xs text-ink-3">{children}</span>;
+/** A ledger row: 52px, label on the left, value on the right. */
+export const LEDGER_ROW = METRIC_ROW;
+
+function nothingLogged(dayLabel: string): string {
+  if (dayLabel === "today") return "Nothing logged yet today";
+  if (dayLabel === "yesterday") return "Nothing logged yesterday";
+  return `Nothing logged on ${dayLabel}`;
 }
 
-/** "142 / 180 g" with a quiet goal part. */
-export function LedgerValue({
-  value,
-  goal,
-  unit,
-  tone = "ink",
-}: {
-  value: React.ReactNode;
-  goal?: React.ReactNode;
-  unit?: string;
-  tone?: "ink" | "warn";
-}) {
+function macroValue(macro: LedgerMacro) {
+  const hasTarget = macro.target !== null && macro.target > 0;
   return (
-    <span className={cn(NUMBER, "whitespace-nowrap text-sm font-medium", tone === "warn" ? "text-warn" : "text-ink")}>
-      {value}
-      <span className="text-xs font-normal text-ink-3">
-        {goal !== undefined && goal !== null ? ` / ${goal}` : ""}
-        {unit ? ` ${unit}` : ""}
-      </span>
-    </span>
+    <PlainValue
+      value={Math.round(macro.value).toLocaleString()}
+      goal={hasTarget ? Math.round(macro.target as number).toLocaleString() : undefined}
+      unit="g"
+    />
   );
 }
 
 /**
- * The day's fuel: calories left (or over) against the target, protein with a
- * track, carbs and fat, and an optional bottom row (steps, water). Shared by
- * Today and Eat.
+ * The day's fuel as one card of rows: calories left (or over) with the eaten
+ * of target caption, then the macros (rows on Today, two by two on Eat), then
+ * any further rows (water, steps, meals). Shared by Today and Eat.
  */
 export function FuelLedger({
   caloriesIn,
   targetCalories,
-  proteinG,
-  targetProteinG,
-  carbsG,
-  fatG,
-  steps,
-  water,
+  macros,
+  macroLayout = "rows",
+  children,
   dayLabel = "today",
   className,
 }: FuelLedgerProps) {
   const calories = goalProgress(caloriesIn, targetCalories);
-  const protein = goalProgress(proteinG, targetProteinG);
   const hasTarget = calories.percent !== null && targetCalories !== null;
+  const eaten = Math.round(caloriesIn);
 
   return (
     <section
       aria-label={`Calories and macros ${dayLabel}`}
-      className={cn("overflow-hidden rounded-card border border-line bg-surface", className)}
+      className={cn("divide-y divide-line overflow-hidden rounded-card border border-line bg-surface", className)}
     >
-      <div className="px-4 pt-3.5 pb-4">
+      <div className="flex flex-col gap-2.5 p-4">
         {hasTarget ? (
           <>
-            <div className="mb-2.5 flex items-baseline justify-between gap-3">
-              <p className="min-w-0">
-                <span
-                  className={cn(
-                    NUMBER,
-                    "text-[30px] leading-none font-medium tracking-[-0.03em]",
-                    calories.isOver ? "text-warn" : "text-ink"
-                  )}
-                >
-                  {(calories.isOver ? calories.overBy : calories.remaining).toLocaleString()}
-                </span>
-                <span className="ms-1 text-sm text-ink-2">{calories.isOver ? "kcal over" : "kcal left"}</span>
-              </p>
-              <span className={cn(NUMBER, "shrink-0 text-xs text-ink-3")}>
-                {Math.round(caloriesIn).toLocaleString()} of {targetCalories.toLocaleString()}
+            <p className="min-w-0">
+              <span
+                className={cn(
+                  NUMBER,
+                  "text-[36px] leading-10 font-medium tracking-[-0.03em]",
+                  calories.isOver ? "text-warn" : "text-ink"
+                )}
+              >
+                {(calories.isOver ? calories.overBy : calories.remaining).toLocaleString()}
               </span>
-            </div>
+              <span className="ms-1.5 text-section text-ink-2">{calories.isOver ? "kcal over" : "kcal left"}</span>
+            </p>
             <ProgressTrack
               value={caloriesIn}
               max={targetCalories}
-              label={`Calories eaten ${dayLabel}: ${Math.round(caloriesIn)} of ${targetCalories}`}
+              label={`Calories eaten ${dayLabel}: ${eaten} of ${targetCalories}`}
             />
+            <p className="text-[13px] leading-[18px] text-ink-2">
+              {eaten > 0 ? (
+                <>
+                  <span className={NUMBER}>{eaten.toLocaleString()}</span> eaten of{" "}
+                  <span className={NUMBER}>{targetCalories.toLocaleString()}</span>
+                </>
+              ) : (
+                nothingLogged(dayLabel)
+              )}
+            </p>
           </>
         ) : (
           <div className="flex items-baseline justify-between gap-3">
             <p>
-              <span className={cn(NUMBER, "text-[30px] leading-none font-medium tracking-[-0.03em] text-ink")}>
-                {Math.round(caloriesIn).toLocaleString()}
+              <span className={cn(NUMBER, "text-[36px] leading-10 font-medium tracking-[-0.03em] text-ink")}>
+                {eaten.toLocaleString()}
               </span>
-              <span className="ms-1 text-sm text-ink-2">kcal eaten</span>
+              <span className="ms-1.5 text-section text-ink-2">kcal eaten</span>
             </p>
-            <Link href="/settings" className="text-xs font-medium text-ink-2 underline underline-offset-2 hover:text-ink">
+            <Link
+              href="/settings"
+              className="text-[13px] font-medium text-ink-2 underline underline-offset-2 hover:text-ink"
+            >
               Set a calorie target
             </Link>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-[1.25fr_1fr_1fr] divide-x divide-line border-t border-line">
-        <div className="flex min-w-0 flex-col gap-[5px] px-3 py-2.5">
-          <LedgerLabel>Protein</LedgerLabel>
-          <LedgerValue
-            value={Math.round(proteinG)}
-            goal={protein.percent !== null && targetProteinG !== null ? Math.round(targetProteinG) : undefined}
-            unit="g"
-          />
-          {protein.percent !== null && targetProteinG !== null && (
-            <ProgressTrack value={proteinG} max={targetProteinG} size="sm" />
-          )}
+      {macroLayout === "grid" ? (
+        <div className="grid grid-cols-2 gap-x-5 gap-y-3.5 px-4 pt-3 pb-3.5">
+          {macros.map((macro) => (
+            <div key={macro.key} className="flex min-w-0 flex-col gap-1.5">
+              <MetricLine label={macro.label} labelClassName="text-sm" value={macroValue(macro)} />
+              <RowBar value={macro.value} max={macro.target} />
+            </div>
+          ))}
         </div>
-        <div className="flex min-w-0 flex-col gap-[5px] px-3 py-2.5">
-          <LedgerLabel>Carbs</LedgerLabel>
-          <LedgerValue value={Math.round(carbsG)} unit="g" />
-        </div>
-        <div className="flex min-w-0 flex-col gap-[5px] px-3 py-2.5">
-          <LedgerLabel>Fat</LedgerLabel>
-          <LedgerValue value={Math.round(fatG)} unit="g" />
-        </div>
-      </div>
-
-      {(steps || water) && (
-        <div
-          className={cn(
-            "grid divide-x divide-line border-t border-line",
-            steps && water ? "grid-cols-[0.84fr_1.16fr]" : "grid-cols-1"
-          )}
-        >
-          {steps}
-          {water}
-        </div>
+      ) : (
+        macros.map((macro) => (
+          <div key={macro.key} className={LEDGER_ROW}>
+            <span className="flex min-w-0 flex-1 flex-col gap-2">
+              <MetricLine label={macro.label} value={macroValue(macro)} />
+              <RowBar value={macro.value} max={macro.target} />
+            </span>
+          </div>
+        ))
       )}
+
+      {children}
     </section>
   );
 }

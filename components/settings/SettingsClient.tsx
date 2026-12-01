@@ -14,6 +14,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
+import { HINT, META } from "@/components/ui/Metric";
 import { AppearanceSetting } from "@/components/settings/AppearanceSetting";
 import { useUser, type ClientUser } from "@/context/UserContext";
 import { useIsNativeApp } from "@/hooks/useIsNativeApp";
@@ -155,7 +156,7 @@ function ageFrom(form: FormState, today: string): number | null {
 }
 
 const FOOTER_LINK =
-  "inline-flex min-h-8 items-center rounded-control px-2 text-xs text-ink-2 underline-offset-2 transition-colors hover:text-ink hover:underline cursor-pointer";
+  "inline-flex min-h-8 items-center rounded-control px-2 text-[13px] text-ink-2 underline-offset-2 transition-colors hover:text-ink hover:underline cursor-pointer";
 
 /** One row of a settings group: a label, the current value and a chevron (rows that open a sheet). */
 function SettingRow({
@@ -176,14 +177,14 @@ function SettingRow({
   const TrailingIcon = trailing === "download" ? Download : trailing === "chevron" ? ChevronRight : null;
   const content = (
     <>
-      <span className={cn("shrink-0 text-sm font-medium", tone === "danger" ? "text-danger" : "text-ink")}>{label}</span>
+      <span className={cn("shrink-0 text-section font-medium", tone === "danger" ? "text-danger" : "text-ink")}>{label}</span>
       <span className="flex min-w-0 items-center gap-1.5">
-        {value !== undefined && <span className="truncate text-end text-[13px] text-ink-3">{value}</span>}
+        {value !== undefined && <span className={cn("truncate text-end", META)}>{value}</span>}
         {(onClick || href) && TrailingIcon && <TrailingIcon className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />}
       </span>
     </>
   );
-  const className = "flex min-h-12 w-full items-center justify-between gap-4 px-3.5 py-2.5 text-start";
+  const className = "flex min-h-13 w-full items-center justify-between gap-4 px-4 py-2 text-start";
   const interactive = "transition-colors hover:bg-elevated/60 active:bg-elevated cursor-pointer";
   if (href) {
     return (
@@ -210,7 +211,7 @@ function SettingGroup({ title, children }: { title: string; children: React.Reac
   const id = `settings-${title.toLowerCase().replace(/\W+/g, "-")}`;
   return (
     <section aria-labelledby={id} className="space-y-2">
-      <SectionHeader id={id} title={title} />
+      <SectionHeader id={id} size="md" title={title} />
       <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{children}</ul>
     </section>
   );
@@ -466,7 +467,7 @@ export function SettingsClient() {
         errorMessage={errors[key]}
       />
       {!errors[key] && (
-        <p className="mt-1.5 text-xs text-ink-3">
+        <p className={cn("mt-1.5", HINT)}>
           {draft[key] != null
             ? automatic != null
               ? `Your own value. Automatic: ${automatic.toLocaleString("en-US")} ${suffix}.`
@@ -588,7 +589,7 @@ export function SettingsClient() {
               options={ACTIVITY_OPTIONS}
               placeholder="Choose…"
             />
-            <p className="text-xs text-ink-3">Used to estimate how many calories you burn.</p>
+            <p className={HINT}>Used to estimate how many calories you burn.</p>
           </div>
         );
       case "goal":
@@ -607,7 +608,7 @@ export function SettingsClient() {
                   placeholder={draft.goal === "cut" ? "500" : "300"}
                   errorMessage={errors.calorieAdjustment}
                 />
-                {!errors.calorieAdjustment && <p className="mt-1.5 text-xs text-ink-3">Leave empty for the standard amount.</p>}
+                {!errors.calorieAdjustment && <p className={cn("mt-1.5", HINT)}>Leave empty for the standard amount.</p>}
               </div>
             )}
           </div>
@@ -630,7 +631,7 @@ export function SettingsClient() {
             {(draft.targetCalories != null || draft.targetProteinG != null || draft.targetCarbsG != null || draft.targetFatG != null || draft.targetFiberG != null) && (
               <Button
                 variant="secondary"
-                size="sm"
+                size="comfy"
                 onClick={() => {
                   setErrors({});
                   setDraft((prev) => ({ ...prev, targetCalories: null, targetProteinG: null, targetCarbsG: null, targetFatG: null, targetFiberG: null }));
@@ -666,7 +667,7 @@ export function SettingsClient() {
         return (
           <div className="space-y-2">
             <AppearanceSetting />
-            <p className="text-xs text-ink-3">Applies at once, on this device. System follows your phone or computer.</p>
+            <p className={HINT}>Applies at once, on this device. System follows your phone or computer.</p>
           </div>
         );
       case "units":
@@ -682,7 +683,7 @@ export function SettingsClient() {
               ]}
               className="w-full"
             />
-            <p className="text-xs text-ink-3">Changes how weights are shown. Nothing you logged is altered.</p>
+            <p className={HINT}>Changes how weights are shown. Nothing you logged is altered.</p>
           </div>
         );
       case "timezone":
@@ -696,9 +697,9 @@ export function SettingsClient() {
               options={timeZones.map((zone) => ({ value: zone, label: zone.replace(/_/g, " ") }))}
               searchable
             />
-            <p className="text-xs text-ink-3">Decides when your day starts and ends.</p>
+            <p className={HINT}>Decides when your day starts and ends.</p>
             {draft.timezone !== deviceZone && (
-              <Button variant="secondary" size="sm" onClick={() => set("timezone", deviceZone)}>
+              <Button variant="secondary" size="comfy" onClick={() => set("timezone", deviceZone)}>
                 Use this device&apos;s zone ({deviceZone.replace(/_/g, " ")})
               </Button>
             )}
@@ -726,7 +727,7 @@ export function SettingsClient() {
             <p className="text-[13px] leading-5 text-ink-2">
               The Coach, meal scans and Plan my day use Google Gemini. With your own key they do not count against the shared daily limit.
             </p>
-            <p className="text-sm text-ink">{hasCustomKey ? "Your own key is saved and in use." : "Using the shared key, with a daily limit."}</p>
+            <p className="text-section font-medium text-ink">{hasCustomKey ? "Your own key is saved and in use." : "Using the shared key, with a daily limit."}</p>
             <Input
               id="settings-gemini-key"
               label={hasCustomKey ? "Replace your key" : "Your Gemini API key (optional)"}
@@ -744,11 +745,11 @@ export function SettingsClient() {
               errorMessage={errors.key}
             />
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" endContent={<ExternalLink className="h-3.5 w-3.5" />} onClick={() => openExternalLink("https://aistudio.google.com/app/apikey")}>
+              <Button variant="secondary" size="comfy" endContent={<ExternalLink className="h-3.5 w-3.5" />} onClick={() => openExternalLink("https://aistudio.google.com/app/apikey")}>
                 Get a free key
               </Button>
               {hasCustomKey && (
-                <Button variant="ghost" size="sm" className="text-danger hover:text-danger" disabled={saving} onClick={() => void save("ai", { removeKey: true })}>
+                <Button variant="ghost" size="comfy" className="text-danger hover:text-danger" disabled={saving} onClick={() => void save("ai", { removeKey: true })}>
                   Remove my key
                 </Button>
               )}
@@ -819,17 +820,10 @@ export function SettingsClient() {
         />
       </SettingGroup>
 
-      <footer className="space-y-1 px-0.5 text-xs text-ink-3">
+      <footer className={cn("space-y-1 px-0.5", META)}>
         <p>
-          FitTracker <span className="font-mono tabular-nums">{versionData.versionName}</span>
-          {nativeVersion && (
-            <>
-              {" · Android app "}
-              <span className="font-mono tabular-nums">
-                {nativeVersion.versionName} ({nativeVersion.versionCode})
-              </span>
-            </>
-          )}
+          FitTracker {versionData.versionName}
+          {nativeVersion && ` · Android app ${nativeVersion.versionName} (${nativeVersion.versionCode})`}
           {user?.createdAt && ` · Member since ${formatDateString(toDateInput(user.createdAt), { month: "long", year: "numeric" })}`}
         </p>
         <div className="-ms-2 flex flex-wrap">
@@ -857,15 +851,15 @@ export function SettingsClient() {
         closeOnBackdropClick={!saving}
         footer={
           instant ? (
-            <Button fullWidth onClick={close}>
+            <Button size="xl" fullWidth onClick={close}>
               Done
             </Button>
           ) : (
             <div className="grid w-full grid-cols-2 gap-2">
-              <Button variant="secondary" onClick={close} disabled={saving}>
+              <Button variant="secondary" size="xl" className="text-section" onClick={close} disabled={saving}>
                 Cancel
               </Button>
-              <Button type="submit" form="settings-sheet-form" isLoading={saving} disabled={aiNeedsKey}>
+              <Button type="submit" form="settings-sheet-form" size="xl" isLoading={saving} disabled={aiNeedsKey}>
                 Save
               </Button>
             </div>

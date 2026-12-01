@@ -21,8 +21,8 @@ interface PlannerTimelineProps {
 
 function NowMarker({ time }: { time: string }) {
   return (
-    <li className="flex items-center gap-2 px-3 py-1" aria-label={`Now, ${time}`}>
-      <span className="w-[52px] shrink-0 text-end font-mono text-xs font-medium tabular-nums text-accent">{time}</span>
+    <li className="flex items-center gap-2 px-4 py-1" aria-label={`Now, ${time}`}>
+      <span className="w-[52px] shrink-0 text-end text-[13px] leading-[18px] font-medium tabular-nums text-accent">{time}</span>
       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-accent" />
       <span aria-hidden="true" className="h-px flex-1 bg-accent" />
     </li>
