@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { HttpError, badRequest, fail, ok, route } from "@/lib/api/route";
+import { markGuideSignal } from "@/lib/guide/progress";
 import { RATE_LIMITS } from "@/lib/security/rate-limit";
 import {
   createGeminiConfig,
@@ -22,8 +24,9 @@ export const maxDuration = 60;
 /**
  * The AI Coach. Answers questions and slash commands, and turns "I ate /
  * drank / walked / weighed ..." into proposals the user confirms in the UI.
- * This route never writes to the database: confirmed proposals are saved by
- * POST /api/assistant/commit.
+ * This route never writes the user's logs: confirmed proposals are saved by
+ * POST /api/assistant/commit. Its only write is the guide's "Ask the Coach"
+ * step, made after the response is sent (markCoachStep).
  */
 
 type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
@@ -142,6 +145,23 @@ async function callModel(options: {
   }
 }
 
+/**
+ * Ticks the guide's "Ask the Coach" step after a successful reply. Runs after
+ * the response is sent and swallows every error: it never fails, delays or
+ * changes the chat.
+ */
+function markCoachStep(userId: string): void {
+  try {
+    after(() =>
+      markGuideSignal(userId, "coach").catch((err) => {
+        console.warn("[assistant/chat] guide step not marked", err);
+      })
+    );
+  } catch {
+    // Outside a request scope: nothing to mark.
+  }
+}
+
 export const POST = route(
   { body: chatRequestSchema, maxBodyBytes: CHAT_LIMITS.maxBodyBytes, rateLimit: RATE_LIMITS.aiRoutePerMinute },
   async ({ session, body }) => {
@@ -186,6 +206,7 @@ export const POST = route(
         commandDetected: parsed.commandName || null,
         dataContext: summary,
       };
+      markCoachStep(session.userId);
       return ok({ ...response });
     }
 
@@ -246,6 +267,7 @@ export const POST = route(
       dataContext: null,
       notice,
     };
+    markCoachStep(session.userId);
     return ok({ ...response });
   }
 );

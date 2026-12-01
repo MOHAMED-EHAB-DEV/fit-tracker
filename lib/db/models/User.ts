@@ -1,4 +1,18 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
+import { GUIDE_STEP_IDS, GUIDE_VIA, type GuideStepId, type GuideVia } from "@/lib/guide/steps";
+
+export interface IGuideStepRecord {
+  id: GuideStepId;
+  at: Date;
+  via: GuideVia;
+}
+
+/** The getting-started guide. Absent until the account first asks for it (lib/guide/progress.ts). */
+export interface IUserGuide {
+  steps: IGuideStepRecord[];
+  hiddenAt: Date | null;
+  firstEvaluatedAt: Date | null;
+}
 
 export interface IWeeklyRoutineDay {
   dayOfWeek: "saturday" | "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday";
@@ -60,10 +74,31 @@ export interface IUser extends Document {
     fiberTargetG: number | null;
     lastComputedAt: Date | null;
   };
+  /** Optional: existing accounts have none and nothing backfills it. */
+  guide?: IUserGuide;
   lastLoginAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
+
+const GuideSchema = new Schema<IUserGuide>(
+  {
+    steps: {
+      type: [
+        {
+          id: { type: String, enum: GUIDE_STEP_IDS, required: true },
+          at: { type: Date, required: true },
+          via: { type: String, enum: GUIDE_VIA, required: true },
+          _id: false,
+        },
+      ],
+      default: () => [],
+    },
+    hiddenAt: { type: Date, default: null },
+    firstEvaluatedAt: { type: Date, default: null },
+  },
+  { _id: false }
+);
 
 const UserSchema = new Schema<IUser>(
   {
@@ -134,6 +169,8 @@ const UserSchema = new Schema<IUser>(
       fiberTargetG: { type: Number, default: null },
       lastComputedAt: { type: Date, default: null },
     },
+    // Lazy: written only by lib/guide/progress.ts, never defaulted onto new or old documents.
+    guide: { type: GuideSchema, default: undefined },
     lastLoginAt: { type: Date, default: null },
   },
   { timestamps: true }
