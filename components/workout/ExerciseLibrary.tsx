@@ -132,7 +132,8 @@ export function ExerciseLibrary() {
             ) : undefined
           }
         />
-        <div role="group" aria-label="Muscle group" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:px-0">
+        {/* The muscle chips wrap, so Cardio never hides off-screen at phone width. */}
+        <div role="group" aria-label="Muscle group" className="flex flex-wrap gap-1.5">
           {MUSCLE_FILTERS.map((group) => (
             <FilterChip
               key={group}
@@ -270,6 +271,7 @@ export function ExerciseLibrary() {
             key={form.exercise?.id ?? "new"}
             exercise={form.exercise}
             initialName={form.exercise ? undefined : query.trim()}
+            initialTrackingType={!form.exercise && muscleGroup === "cardio" ? "cardio" : undefined}
             onCancel={() => setForm(null)}
             onSaved={(exercise) => saved(exercise, Boolean(form.exercise))}
           />

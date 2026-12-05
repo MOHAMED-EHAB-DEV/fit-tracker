@@ -3,7 +3,13 @@
  * so the picker answers instantly and keeps working on a weak gym connection.
  */
 import { api } from "@/lib/client/api";
-import { normalizeExerciseName, searchTokens, type MuscleGroup } from "@/lib/workouts/taxonomy";
+import {
+  cardioSearchFamily,
+  nameMatchesCardioFamily,
+  normalizeExerciseName,
+  searchTokens,
+  type MuscleGroup,
+} from "@/lib/workouts/taxonomy";
 import type { ExerciseDTO } from "@/lib/workouts/types";
 
 let catalogPromise: Promise<ExerciseDTO[]> | null = null;
@@ -38,6 +44,8 @@ export function removeFromExerciseCatalog(exerciseId: string): void {
   catalogPromise = catalogPromise.then((list) => list.filter((item) => item.id !== exerciseId));
 }
 
+const isCardio = (exercise: ExerciseDTO): boolean => exercise.muscleGroup === "cardio" || exercise.trackingType === "cardio";
+
 export interface ExerciseFilter {
   query: string;
   muscleGroup: MuscleGroup | "all";
@@ -63,16 +71,38 @@ export function filterExercises(list: ExerciseDTO[], filter: ExerciseFilter): Ex
       .sort((a, b) => Number(b.isCustom) - Number(a.isCustom) || byName(a, b));
   }
 
+  // Everyday cardio words ("bike", "run"): each one also matches cardio
+  // exercises named with another word of its family. When no cardio exercise
+  // in the list is named with the family, the word matches the whole Cardio
+  // group instead, so the search never comes back empty for "ride".
+  const families = new Map<string, { words: readonly string[]; wholeGroup: boolean }>();
+  for (const token of tokens) {
+    const words = cardioSearchFamily(token);
+    if (!words || families.has(token)) continue;
+    const named = list.some((exercise) => isCardio(exercise) && nameMatchesCardioFamily(normalizeExerciseName(exercise.name), words));
+    families.set(token, { words, wholeGroup: !named });
+  }
+
   const scored: Array<{ exercise: ExerciseDTO; score: number }> = [];
   for (const exercise of list) {
     if (!matchesChips(exercise)) continue;
     const name = normalizeExerciseName(exercise.name);
     const haystack = `${name} ${exercise.primaryMuscle} ${exercise.muscleGroup} ${exercise.equipment}`.toLowerCase();
-    if (!tokens.every((token) => haystack.includes(token))) continue;
+    const cardio = families.size > 0 && isCardio(exercise);
+    const familyNameHit = (token: string): boolean => {
+      const family = families.get(token);
+      return Boolean(family && cardio && nameMatchesCardioFamily(name, family.words));
+    };
+    const matches = (token: string): boolean =>
+      haystack.includes(token) || familyNameHit(token) || Boolean(cardio && families.get(token)?.wholeGroup);
+    if (!tokens.every(matches)) continue;
 
     let score = 3;
     if (name === wholeQuery) score = 0;
     else if (name.startsWith(wholeQuery)) score = 1;
+    // A cardio exercise named for the family ranks above other names that
+    // merely contain the letters ("Treadmill Running" before "Crunch" for "run").
+    else if (cardio && tokens.every((token) => name.includes(token) || familyNameHit(token))) score = 1.5;
     else if (tokens.every((token) => name.includes(token))) score = 2;
     scored.push({ exercise, score });
   }

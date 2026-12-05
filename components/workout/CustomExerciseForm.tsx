@@ -31,20 +31,31 @@ export interface CustomExerciseFormProps {
   exercise?: ExerciseDTO | null;
   /** Name to start with when creating (what was typed into search). */
   initialName?: string;
+  /** How the exercise is logged when creating (Cardio when opened from the Cardio chip). Ignored when editing. */
+  initialTrackingType?: TrackingType;
   onCancel: () => void;
   onSaved: (exercise: ExerciseDTO) => void;
   cancelLabel?: string;
 }
 
 /** Create or edit a custom exercise: name, main muscle, equipment, how it is logged, steps. */
-export function CustomExerciseForm({ exercise, initialName = "", onCancel, onSaved, cancelLabel = "Cancel" }: CustomExerciseFormProps) {
+export function CustomExerciseForm({
+  exercise,
+  initialName = "",
+  initialTrackingType,
+  onCancel,
+  onSaved,
+  cancelLabel = "Cancel",
+}: CustomExerciseFormProps) {
   const isEdit = Boolean(exercise);
   const [name, setName] = useState(exercise?.name ?? initialName);
   const [primaryMuscle, setPrimaryMuscle] = useState<string>(
     exercise && (PRIMARY_MUSCLES as readonly string[]).includes(exercise.primaryMuscle) ? exercise.primaryMuscle : PRIMARY_MUSCLES[0]
   );
   const [equipment, setEquipment] = useState<string>(exercise?.equipment ?? "barbell");
-  const [trackingType, setTrackingType] = useState<TrackingType | null>(exercise?.trackingType ?? null);
+  const [trackingType, setTrackingType] = useState<TrackingType | null>(
+    exercise ? exercise.trackingType : (initialTrackingType ?? null)
+  );
   const [steps, setSteps] = useState((exercise?.instructions ?? []).join("\n"));
   const [nameError, setNameError] = useState<string | null>(null);
   const [stepsError, setStepsError] = useState<string | null>(null);

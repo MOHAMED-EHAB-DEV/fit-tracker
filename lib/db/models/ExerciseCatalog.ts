@@ -62,8 +62,9 @@ const ExerciseCatalogSchema = new Schema<IExerciseCatalog>(
 // Keep the derived fields in step with the source fields on every save.
 ExerciseCatalogSchema.pre("validate", function () {
   this.normalizedName = normalizeExerciseName(this.name || "");
-  this.muscleGroup = muscleGroupOf(this.primaryMuscle, this.category);
   if (!this.trackingType) this.trackingType = trackingTypeOf(this);
+  // After the tracking type: anything logged as cardio is filed under Cardio.
+  this.muscleGroup = muscleGroupOf(this.primaryMuscle, this.category, this.trackingType);
 });
 
 ExerciseCatalogSchema.index({ primaryMuscle: 1 });
@@ -96,5 +97,5 @@ export function resolveExerciseMeta(exercise: {
     derivedFieldsStored && (TRACKING_TYPES as readonly string[]).includes(exercise.trackingType || "")
       ? (exercise.trackingType as TrackingType)
       : trackingTypeOf(exercise);
-  return { trackingType, muscleGroup: muscleGroupOf(exercise.primaryMuscle, exercise.category) };
+  return { trackingType, muscleGroup: muscleGroupOf(exercise.primaryMuscle, exercise.category, trackingType) };
 }

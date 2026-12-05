@@ -135,6 +135,7 @@ export function ExercisePicker({ isOpen, onClose, onAdd, mode = "multi", title }
         {isCreating ? (
           <CustomExerciseForm
             initialName={query.trim()}
+            initialTrackingType={muscleGroup === "cardio" ? "cardio" : undefined}
             cancelLabel="Back"
             onCancel={() => setIsCreating(false)}
             onSaved={(exercise) => {
@@ -180,7 +181,12 @@ export function ExercisePicker({ isOpen, onClose, onAdd, mode = "multi", title }
                 }
               />
 
-              <div role="group" aria-label="Muscle group" className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 md:-mx-6 md:px-6">
+              {/* Wraps at phone width so every chip, Cardio included, is visible without swiping. */}
+              <div
+                role="group"
+                aria-label="Muscle group"
+                className="no-scrollbar flex flex-wrap gap-1.5 md:-mx-6 md:flex-nowrap md:overflow-x-auto md:px-6"
+              >
                 {(["all", ...MUSCLE_GROUPS.filter((group) => group !== "other")] as const).map((group) => (
                   <FilterChip
                     key={group}

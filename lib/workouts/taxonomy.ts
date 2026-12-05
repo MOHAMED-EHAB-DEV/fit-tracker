@@ -115,8 +115,17 @@ export const EXERCISE_CATEGORIES = [
 ] as const;
 export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
 
-export function muscleGroupOf(primaryMuscle?: string | null, category?: string | null): MuscleGroup {
-  if ((category || "").toLowerCase() === "cardio") return "cardio";
+/**
+ * The muscle group an exercise is filed under. Anything logged as cardio is
+ * Cardio, whatever its category says: custom exercises saved before the
+ * category followed the tracking type were stored as "strength".
+ */
+export function muscleGroupOf(
+  primaryMuscle?: string | null,
+  category?: string | null,
+  trackingType?: string | null
+): MuscleGroup {
+  if ((category || "").toLowerCase() === "cardio" || trackingType === "cardio") return "cardio";
   return GROUP_BY_MUSCLE.get((primaryMuscle || "").trim().toLowerCase()) || "other";
 }
 
@@ -181,6 +190,29 @@ export function searchTokens(query: string): string[] {
     else tokens.push(raw);
   }
   return tokens.slice(0, 8);
+}
+
+/**
+ * Everyday words for one kind of cardio. Typing any of them finds cardio
+ * exercises named with any other ("bike" finds "Bicycling, Stationary").
+ */
+const CARDIO_SEARCH_FAMILIES: readonly (readonly string[])[] = [
+  ["ride", "riding", "cycle", "cycling", "bike", "biking", "bicycle", "bicycling", "spin", "spinning"],
+  ["run", "running", "jog", "jogging", "treadmill"],
+];
+
+/** The cardio word family a search token belongs to, or null. */
+export function cardioSearchFamily(token: string): readonly string[] | null {
+  return CARDIO_SEARCH_FAMILIES.find((family) => family.includes(token)) ?? null;
+}
+
+/**
+ * Whether a normalized exercise name has a word that starts with a word of
+ * the family. Word starts, not substrings: "ride" is inside "stride" and
+ * "run" inside "crunch".
+ */
+export function nameMatchesCardioFamily(normalizedName: string, family: readonly string[]): boolean {
+  return normalizedName.split(" ").some((word) => family.some((familyWord) => word.startsWith(familyWord)));
 }
 
 export const SET_TYPES = ["warmup", "working", "drop", "failure"] as const;

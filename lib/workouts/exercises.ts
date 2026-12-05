@@ -148,6 +148,16 @@ interface CustomExerciseInput {
   instructions?: string[];
 }
 
+/**
+ * A custom exercise's category follows how it is logged: cardio is stored as
+ * "cardio", and one changed away from cardio goes back to "strength".
+ */
+function categoryForTracking(trackingType: string | null | undefined, category: string): string {
+  if (trackingType === "cardio") return "cardio";
+  if (trackingType && category === "cardio") return "strength";
+  return category;
+}
+
 async function assertNameIsFree(userId: string, name: string, ignoreId?: string): Promise<void> {
   const normalized = normalizeExerciseName(name);
   if (!normalized) throw badRequest("Enter a name for the exercise");
@@ -175,7 +185,7 @@ export async function createCustomExercise(userId: string, input: CustomExercise
     primaryMuscle: input.primaryMuscle,
     secondaryMuscles: (input.secondaryMuscles || []).filter((muscle) => muscle !== input.primaryMuscle),
     equipment: input.equipment,
-    category: input.category || "strength",
+    category: categoryForTracking(input.trackingType, input.category || "strength"),
     ...(input.trackingType ? { trackingType: input.trackingType } : {}),
     instructions: input.instructions || [],
     isCustom: true,
@@ -205,6 +215,7 @@ export async function updateCustomExercise(
   if (patch.category) doc.category = patch.category;
   if (patch.trackingType) doc.trackingType = patch.trackingType;
   if (patch.instructions) doc.instructions = patch.instructions;
+  if (doc.trackingType) doc.category = categoryForTracking(doc.trackingType, doc.category);
 
   await doc.save();
   return toExerciseDTO(doc.toObject() as unknown as CatalogDoc, true);
