@@ -81,7 +81,11 @@ export default async function TodayPage() {
       // For "Start a different workout": any routine can be started on any day.
       listRoutines(userId),
       // The getting-started guide (cheap existence checks; none once it is hidden or complete).
-      evaluateGuide(userId),
+      // It is an extra: if it fails, Today still renders, without the card.
+      evaluateGuide(userId).catch((err) => {
+        console.error("[today] could not evaluate the guide", err);
+        return null;
+      }),
     ]);
 
   // Targets: the user's own values win; otherwise the ones calculated from the profile.
@@ -188,7 +192,9 @@ export default async function TodayPage() {
       {/* Column one: the guide card sits above the workout card. */}
       <div className="space-y-3">
         {/* One row while a workout is planned or in progress, so the workout keeps the only ink button. */}
-        <GuideCard initial={guide} compact={Boolean(activeSession || (todayRoutine && doneToday.length === 0))} />
+        {guide && (
+          <GuideCard initial={guide} compact={Boolean(activeSession || (todayRoutine && doneToday.length === 0))} />
+        )}
         <WorkoutHero
           active={activeSession}
           todayRoutine={todayRoutine}

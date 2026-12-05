@@ -66,8 +66,13 @@ export function groupProgress(state: Pick<GuideState, "steps">, group: string): 
   return { done: steps.filter((step) => step.status !== "open").length, total: steps.length };
 }
 
-/** Whether a visit step still needs to be reported, from the ids already recorded on the user. */
-export function isVisitPending(recorded: ReadonlySet<string> | readonly string[], stepId: GuideStepId): boolean {
+/**
+ * Whether a visit step still needs to be reported, from the ids already
+ * recorded on the user. Null means the stored state could not be read: then
+ * nothing is reported.
+ */
+export function isVisitPending(recorded: ReadonlySet<string> | readonly string[] | null, stepId: GuideStepId): boolean {
+  if (recorded === null) return false;
   const set = recorded instanceof Set ? recorded : new Set(recorded as readonly string[]);
   return !set.has(stepId);
 }
