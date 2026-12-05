@@ -23,6 +23,8 @@ import { WaterCell } from "@/components/dashboard/WaterCell";
 import { RhythmList, type NextEvent } from "@/components/dashboard/RhythmList";
 import { MealsRow } from "@/components/dashboard/MealsRow";
 import { TodayLive } from "@/components/dashboard/TodayLive";
+import { GuideCard } from "@/components/guide/GuideCard";
+import { evaluateGuide } from "@/lib/guide/progress";
 
 export const metadata: Metadata = {
   title: "Today",
@@ -64,7 +66,7 @@ export default async function TodayPage() {
   // Older accounts are converted once, before anything is read.
   await ensureWorkoutsMigrated(userId);
 
-  const [logs, meals, habitsData, plannedEvents, activeSession, schedule, weekOverview, trainingDates, routineList] =
+  const [logs, meals, habitsData, plannedEvents, activeSession, schedule, weekOverview, trainingDates, routineList, guide] =
     await Promise.all([
       DailyLog.find({ userId, dateString: { $gte: streakFrom, $lte: today } })
         .select("dateString caloriesIn macros waterMl completedHabitIds workoutEntries workoutIds steps stepsSource")
@@ -78,6 +80,8 @@ export default async function TodayPage() {
       listTrainingDates(userId, streakFrom, today),
       // For "Start a different workout": any routine can be started on any day.
       listRoutines(userId),
+      // The getting-started guide (cheap existence checks; none once it is hidden or complete).
+      evaluateGuide(userId),
     ]);
 
   // Targets: the user's own values win; otherwise the ones calculated from the profile.
@@ -181,8 +185,10 @@ export default async function TodayPage() {
         }}
       />
 
-      {/* Column one: a card can be added above the workout card without touching the rest. */}
+      {/* Column one: the guide card sits above the workout card. */}
       <div className="space-y-3">
+        {/* One row while a workout is planned or in progress, so the workout keeps the only ink button. */}
+        <GuideCard initial={guide} compact={Boolean(activeSession || (todayRoutine && doneToday.length === 0))} />
         <WorkoutHero
           active={activeSession}
           todayRoutine={todayRoutine}

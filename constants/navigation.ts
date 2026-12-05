@@ -66,6 +66,8 @@ export function coachHref(pathname: string): string {
 /** The profile menu (avatar in the header, account button in the rail). Sign out is added by the menu. */
 export const PROFILE_MENU_ITEMS: readonly NavItem[] = [
   { label: "Settings", href: "/settings", icon: Settings },
+  // The getting-started guide (lib/guide); Today opens its sheet from "?sheet=guide".
+  { label: "Guide", href: "/dashboard?sheet=guide", icon: ListChecks },
   { label: "Admin", href: "/admin/dashboard", icon: ShieldCheck, adminOnly: true },
   { label: "Widgets", href: "/widgets", icon: LayoutGrid, nativeOnly: true },
 ];

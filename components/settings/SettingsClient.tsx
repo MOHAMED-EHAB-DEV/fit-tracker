@@ -37,6 +37,8 @@ import {
 import { updateProfileSettingsAction, type SettingsPayload } from "@/lib/users/actions";
 import { ANDROID_RELEASES_URL, getNativeAppVersion, openExternalLink, saveFile, triggerAppUpdateCheck } from "@/services/webview-bridge";
 import { cn } from "@/lib/utils";
+import { useSheetParam } from "@/hooks/useSheetParam";
+import { GUIDE_SHEET_HREF } from "@/lib/guide/links";
 import type { ActivityLevel, FitnessGoal, Sex } from "@/types/fitness";
 
 interface FormState {
@@ -226,7 +228,12 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
  * and data). Each row opens its own sheet; Save checks the fields there and
  * saves just those values.
  */
-export function SettingsClient() {
+export interface SettingsClientProps {
+  /** Whether the getting-started guide is hidden (read on the server). */
+  guideHidden?: boolean;
+}
+
+export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}) {
   const router = useRouter();
   const { toast } = useToast();
   const { user, refreshUser } = useUser();
@@ -267,6 +274,28 @@ export function SettingsClient() {
   };
   const close = () => {
     if (!saving) setOpen(null);
+  };
+  // The guide's "Add your own AI key" link ("/settings?sheet=ai-features").
+  useSheetParam("ai-features", () => openSheet("ai"));
+
+  // Show or hide the getting-started guide on Today.
+  const [isGuideHidden, setIsGuideHidden] = useState(guideHidden);
+  const [guideBusy, setGuideBusy] = useState(false);
+  const toggleGuide = async () => {
+    if (guideBusy) return;
+    const hidden = !isGuideHidden;
+    setGuideBusy(true);
+    try {
+      await api("/api/guide", { method: "PATCH", body: { hidden } });
+      setIsGuideHidden(hidden);
+      toast(hidden ? "Guide hidden" : "Guide shown on Today", "success", {
+        action: { label: "See all steps", onClick: () => router.push(GUIDE_SHEET_HREF) },
+      });
+    } catch (err) {
+      toast(errorMessage(err, "The guide could not be changed."), "error");
+    } finally {
+      setGuideBusy(false);
+    }
   };
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setErrors((prev) => ({ ...prev, [key]: undefined }));
@@ -794,6 +823,12 @@ export function SettingsClient() {
         <SettingRow label="Week starts on" value={WEEK_START_OPTIONS.find((option) => option.value === current.weekStartDay)?.label} onClick={() => openSheet("week")} />
         <SettingRow label="Rest timer" value={restLabel(current.restTimerDefaultSec)} onClick={() => openSheet("rest")} />
         <SettingRow label="AI features" value={hasCustomKey ? "Your own key" : "Shared key"} onClick={() => openSheet("ai")} />
+        <SettingRow
+          label="Getting started guide"
+          value={isGuideHidden ? "Hidden" : "Shown on Today"}
+          onClick={() => void toggleGuide()}
+          trailing="none"
+        />
       </SettingGroup>
 
       <SettingGroup title="Account and data">

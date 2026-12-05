@@ -21,6 +21,9 @@ import { EnergyBalanceChart } from "@/components/nutrition/EnergyBalanceChart";
 import { META, METRIC_ROW, PlainValue, ROW_LABEL } from "@/components/ui/Metric";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cn } from "@/lib/utils";
+import { GuideVisit } from "@/components/guide/GuideVisit";
+import { isVisitPending } from "@/lib/guide/links";
+import { getGuideRecords } from "@/lib/guide/records";
 
 export const metadata: Metadata = {
   title: "Eat this week",
@@ -87,9 +90,11 @@ export default async function NutritionWeekPage({ searchParams }: WeekPageProps)
     day: "numeric",
   })}`;
   const target = targets.calories || null;
+  const guide = await getGuideRecords(String(user._id));
 
   return (
     <div className="space-y-3">
+      <GuideVisit step="eat-week" pending={isVisitPending(guide.recorded, "eat-week")} />
       <EatNav current="week" />
 
       <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">

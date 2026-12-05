@@ -13,6 +13,7 @@ import { useLiveToday } from "@/components/habits/useLiveToday";
 import { useNativeStepTracker } from "@/hooks/useNativeStepTracker";
 import { api, errorMessage } from "@/lib/client/api";
 import { MAX_DAILY_STEPS } from "@/lib/validation/steps";
+import { useSheetParam } from "@/hooks/useSheetParam";
 
 export interface StepsCellProps {
   storedSteps: number;
@@ -34,6 +35,15 @@ export function StepsCell({ storedSteps, goal, todayStr, timeZone }: StepsCellPr
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [draft, setDraft] = useState<number | null>(storedSteps || null);
   const [isSaving, setIsSaving] = useState(false);
+  // The guide's "Log your steps" link ("/dashboard?sheet=steps"); the Android app counts steps itself.
+  useSheetParam(
+    "steps",
+    () => {
+      setDraft(storedSteps || null);
+      setIsSheetOpen(true);
+    },
+    !isNative
+  );
 
   // Live pedometer steps belong to the device's current day; never mix them into yesterday's numbers.
   const steps = liveToday !== todayStr ? storedSteps : Math.max(storedSteps, liveSteps);

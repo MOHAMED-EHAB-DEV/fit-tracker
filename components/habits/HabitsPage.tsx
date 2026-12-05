@@ -22,6 +22,7 @@ import { markDashboardStale } from "@/lib/dashboard/stale";
 import { safeHabitColor } from "@/lib/habits/colors";
 import { META } from "@/components/ui/Metric";
 import { cn } from "@/lib/utils";
+import { useSheetParam } from "@/hooks/useSheetParam";
 
 interface HabitsPageProps {
   initialHabits: HabitDTO[];
@@ -57,6 +58,8 @@ export function HabitsPage({
   const [archived, setArchived] = useState<HabitDTO[]>(initialArchivedHabits);
   const [selectedDateStr, setSelectedDateStr] = useState(todayStr);
   const [sheet, setSheet] = useState<{ habit: HabitDTO | null } | null>(null);
+  // The guide's "Add a habit" link ("/habits?sheet=new-habit").
+  useSheetParam("new-habit", () => setSheet({ habit: null }));
   const [showArchived, setShowArchived] = useState(false);
 
   const { logsMap, toggle, isPending, mergeServerLogs, snapshotSeq } = useHabitLogs({ [todayStr]: initialCompletedHabitIds });

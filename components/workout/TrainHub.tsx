@@ -23,6 +23,7 @@ import { useStartWorkout, type StartInput } from "@/components/workout/useStartW
 import { useUser } from "@/context/UserContext";
 import { useElapsed } from "@/hooks/useElapsed";
 import { useUndoableDelete } from "@/hooks/useUndoableDelete";
+import { useSheetParam } from "@/hooks/useSheetParam";
 import { api, ApiError, errorMessage } from "@/lib/client/api";
 import { markDashboardStale } from "@/lib/dashboard/stale";
 import { formatVolume } from "@/lib/fitness/units";
@@ -238,6 +239,9 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
     setIsPastOpen(false);
     start({ startedAt: startedAt.toISOString(), ...(pastRoutineId ? { routineId: pastRoutineId } : {}) }, "past");
   };
+
+  // The guide's "Create your first routine" link ("/workouts?sheet=new-routine").
+  useSheetParam("new-routine", openNewRoutine);
 
   const editingDayPlan = editingDay ? days.find((day) => day.dayOfWeek === editingDay) : undefined;
 

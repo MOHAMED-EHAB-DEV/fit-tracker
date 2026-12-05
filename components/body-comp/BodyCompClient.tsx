@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { AnalysisView } from "./AnalysisView";
 import { CheckInSheet } from "./CheckInSheet";
 import { LogWeightSheet } from "./LogWeightSheet";
+import { useSheetParam } from "@/hooks/useSheetParam";
 import { WeightHero } from "./WeightHero";
 
 interface BodyCompClientProps {
@@ -70,6 +71,9 @@ export function BodyCompClient({ initialCheckIns, initialHasMore, initialWeights
   const [loadingMore, setLoadingMore] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [checkInSheet, setCheckInSheet] = useState<{ checkIn: CheckInDTO | null } | null>(null);
+  // The guide's links: "?sheet=log-weight" and "?sheet=check-in".
+  useSheetParam("log-weight", () => setLogOpen(true));
+  useSheetParam("check-in", () => setCheckInSheet({ checkIn: null }));
   const [detail, setDetail] = useState<CheckInDTO | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<CheckInDTO | null>(null);

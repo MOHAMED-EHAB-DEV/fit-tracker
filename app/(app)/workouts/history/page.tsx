@@ -6,6 +6,9 @@ import { getWeekOverview, listSessions } from "@/lib/workouts/sessions";
 import { HistoryList } from "@/components/workout/HistoryList";
 import { TrainNav } from "@/components/workout/TrainNav";
 import { WeekInsights } from "@/components/workout/WeekInsights";
+import { GuideVisit } from "@/components/guide/GuideVisit";
+import { isVisitPending } from "@/lib/guide/links";
+import { getGuideRecords } from "@/lib/guide/records";
 
 export const metadata: Metadata = {
   title: "Workout history",
@@ -16,10 +19,11 @@ export default async function WorkoutHistoryPage() {
   const session = await requirePageSession();
   const today = localDateString(new Date(), session.timezone);
 
-  const [{ sessions, nextCursor }, week, recentRecords] = await Promise.all([
+  const [{ sessions, nextCursor }, week, recentRecords, guide] = await Promise.all([
     listSessions(session.userId, { limit: 20 }),
     getWeekOverview(session.userId, weekDatesOf(today, session.weekStartDay)),
     listRecentPrSets(session.userId, 5),
+    getGuideRecords(session.userId),
   ]);
 
   // Before the first finished workout, History is only its empty state (weekly
@@ -29,6 +33,7 @@ export default async function WorkoutHistoryPage() {
   return (
     <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
       <div className="lg:col-span-2">
+        <GuideVisit step="history" pending={isVisitPending(guide.recorded, "history")} />
         <TrainNav current="history" />
       </div>
       {hasHistory ? (

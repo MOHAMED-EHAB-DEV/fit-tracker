@@ -8,6 +8,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { LEDGER_ROW, MetricLine, PlainValue, RowBar } from "@/components/dashboard/FuelLedger";
 import { logWaterAction } from "@/lib/nutrition/actions";
+import { useSheetParam } from "@/hooks/useSheetParam";
 import { cn } from "@/lib/utils";
 
 const QUICK_ADD_ML = 250;
@@ -39,6 +40,8 @@ export function WaterCell({ initialWaterMl, goalMl, editable = true }: WaterCell
   const [amount, setAmount] = useState<number | null>(330);
   const [isSaving, setIsSaving] = useState(false);
   const busyRef = useRef(false);
+  // The guide's "Add water" link ("/dashboard?sheet=water").
+  useSheetParam("water", () => setIsSheetOpen(true), editable);
 
   // Fresh server data (router.refresh, navigation) replaces the local copy.
   if (initialWaterMl !== seenProp) {
