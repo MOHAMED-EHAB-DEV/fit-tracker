@@ -1,5 +1,46 @@
 # FitTracker Release Notes
 
+## v2.3.0 — Cardio and cycling (2026-12-06)
+
+> Version code 14.
+
+Cardio is now part of your training: log a ride, run or walk, plan it next to
+your gym days, import it from a watch, or record it with your phone's GPS.
+
+### What's new
+- **Add cardio**: Train → "Add cardio" logs an outdoor or indoor ride, a run,
+  a walk, rowing, the elliptical, a swim or other cardio with its time,
+  distance and effort (heart rate, climb and power under "More"). Calories
+  come from the time and the effort.
+- **Heart rate and power**: Settings → "Heart rate and power" sets your
+  maximum heart rate (or estimates it from your age) and your FTP. Workouts
+  show the time spent in each zone.
+- **Cardio in routines**: a routine can hold cardio exercises with time,
+  distance and zone, and a cardio workout asks "How hard was it?" at the end.
+- **Two sessions a day**: tap a day in Train's week strip → "Two sessions on
+  this day". Today shows the first and names the second, and a hint appears
+  when the week breaks a common training rule.
+- **Build my week**: Train → "Build my week". Choose what matters most, your
+  free days and your longest session, and the Coach writes a week of gym and
+  cardio sessions. Swap any session, then "Apply week".
+- **Import a watch file**: "Add cardio" → "Import a file" reads a FIT, TCX or
+  GPX file exported from a watch or a sports app: the route, speed, heart
+  rate, elevation and time in zones. A workout without heart rate can take it
+  from a file.
+- **Privacy**: a route stays in your account. It is never sent to the AI.
+- **Getting started**: three new steps in the guide.
+
+### Android
+- **Record with GPS**: "Add cardio" → "Record with GPS" records a ride, run or
+  walk with the screen off, with a notification while it runs. Pause, resume,
+  finish or discard; a recording saved without a connection is sent the next
+  time the app opens. Location is asked for the first time you record.
+- If your phone stops apps in the background, the Record screen shows which
+  battery setting to change.
+- The file picker shows .fit and .tcx files.
+
+---
+
 ## v2.2.0 — New design (2026-11-22)
 
 > Version code 13.
