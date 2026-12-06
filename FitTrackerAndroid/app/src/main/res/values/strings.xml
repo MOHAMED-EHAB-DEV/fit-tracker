@@ -25,6 +25,8 @@
     <string name="perm_notifications_title">Planner reminders</string>
     <string name="perm_notifications_message">Allow notifications so FitTracker can remind you before your planned workouts and events.</string>
     <string name="perm_notifications_denied">Notifications are off, so planner reminders can\'t be shown. You can turn them on in the app settings.</string>
+    <string name="perm_location_title">Record with GPS</string>
+    <string name="perm_location_denied">Location access is off, so rides, runs and walks cannot be recorded. You can turn it on in the app settings.</string>
     <string name="perm_continue">Continue</string>
     <string name="perm_not_now">Not now</string>
     <string name="perm_open_settings">Open settings</string>
@@ -37,6 +39,18 @@
     <string name="notification_steps_reading">Updating today\'s steps…</string>
     <string name="notification_private_title">Planner reminder</string>
     <string name="notification_private_text">Open FitTracker to see the details</string>
+    <string name="channel_ride_name">Recording</string>
+    <string name="channel_ride_desc">Shown while a ride, run or walk is being recorded</string>
+    <string name="ride_notification_title">%1$s · %2$s</string>
+    <string name="ride_notification_text">%1$s · %2$s km</string>
+    <string name="ride_activity_ride">Outdoor ride</string>
+    <string name="ride_activity_run">Run</string>
+    <string name="ride_activity_walk">Walk</string>
+    <string name="ride_status_recording">Recording</string>
+    <string name="ride_status_paused">Paused</string>
+    <string name="ride_status_auto_paused">Auto-paused</string>
+    <string name="ride_status_waiting">Waiting for GPS</string>
+    <string name="ride_status_gps_off">Location is off</string>
 
     <!-- Files -->
     <string name="chooser_title">Take a photo or choose a file</string>

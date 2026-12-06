@@ -24,11 +24,21 @@
     <!-- In-app updates from GitHub Releases -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Live recording of a ride, run or walk with the phone's GPS (asked for when Record is first tapped,
+         after the app's own screen; used only while a recording runs, in a foreground service) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <uses-feature
         android:name="android.hardware.sensor.stepcounter"
         android:required="false" />
     <uses-feature
         android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
         android:required="false" />
 
     <!-- Package visibility for Android 11+ -->
@@ -148,6 +158,12 @@
             android:name=".steps.StepReadService"
             android:exported="false"
             android:foregroundServiceType="health|shortService" />
+
+        <!-- Records a ride, run or walk with the GPS while the screen is off -->
+        <service
+            android:name=".ride.RideRecordingService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 
 </manifest>

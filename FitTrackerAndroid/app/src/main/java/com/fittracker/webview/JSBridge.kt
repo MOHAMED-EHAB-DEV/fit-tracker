@@ -14,6 +14,9 @@ import com.fittracker.BuildConfig
 import com.fittracker.UserData
 import com.fittracker.notification.PlannerNotificationManager
 import com.fittracker.reminders.ReminderScheduler
+import com.fittracker.ride.RideActivities
+import com.fittracker.ride.RideController
+import com.fittracker.ride.RideIds
 import com.fittracker.steps.DayMath
 import com.fittracker.steps.StepRepository
 import com.fittracker.steps.StepSensorManager
@@ -47,6 +50,12 @@ interface BridgeHost {
     fun openNotificationSettings()
     fun openExactAlarmSettings()
     fun openAppSettings()
+    /** "granted", "ask" or "blocked" (refused for good: only the app settings can allow it): precise location. */
+    fun ridePermission(): String
+    /** Shows Android's location question, then starts the recording if it is allowed (the answer goes to the page as a ride event). */
+    fun requestRidePermission(activity: String, owner: String)
+    /** Shows Android's location question, then resumes the recording if it is allowed (the answer goes to the page as a ride event). */
+    fun requestRidePermissionToResume()
 }
 
 /**
@@ -68,6 +77,7 @@ class JSBridge(
         /** Base64 of a 20 MB file. */
         private const val MAX_FILE_BASE64_CHARS = 28 * 1024 * 1024
         private const val NOTIFICATION_MIN_INTERVAL_MS = 1500L
+        private const val MAX_RIDE_JSON_CHARS = 1024
         private val EVENT_ID_RE = Regex("^[A-Za-z0-9_\\-]{1,64}$")
         private val CATEGORIES = setOf("workout", "nutrition", "habit", "recovery", "focus", "other")
     }
@@ -356,5 +366,97 @@ class JSBridge(
     fun openAppSettings() {
         if (!isTrustedCaller()) return
         mainHandler.post { host.openAppSettings() }
+    }
+
+    // ---- live recording (a ride, run or walk with the phone's GPS) ---------
+    // Every call answers with the state (no positions); changes also reach the
+    // page as the "fit-tracker-ride-update" event. Only getRideTrack returns
+    // positions, of a finished recording, for the page to reduce and save.
+
+    private fun ridePermission(): String = onMainThread { host.ridePermission() } ?: "ask"
+
+    private fun rideState(error: String?, pendingPermission: Boolean = false): String =
+        RideController.stateJson(appContext, ridePermission(), error, pendingPermission).toString()
+
+    /**
+     * {"activity":"ride_outdoor"|"run"|"walk","owner":"<the signed-in user's id>"}. Without the
+     * location permission it asks for it first and answers with "pending":"permission"; the
+     * recording then starts when it is allowed.
+     */
+    @JavascriptInterface
+    fun startRide(json: String?): String {
+        if (!isTrustedCaller()) return "{}"
+        if (json.isNullOrBlank() || json.length > MAX_RIDE_JSON_CHARS) return rideState("invalid")
+        val request = try {
+            JSONObject(json)
+        } catch (_: Exception) {
+            return rideState("invalid")
+        }
+        val activity = request.optString("activity", "")
+        val owner = request.optString("owner", "")
+        if (activity !in RideActivities.ALL || !RideIds.isValid(owner)) return rideState("invalid")
+        if (!RideController.hasGpsProvider(appContext)) return rideState("nogps")
+        when (ridePermission()) {
+            "granted" -> Unit
+            "ask" -> {
+                mainHandler.post { host.requestRidePermission(activity, owner) }
+                return rideState(null, pendingPermission = true)
+            }
+            else -> return rideState("permission")
+        }
+        return rideState(RideController.errorOf(RideController.start(appContext, activity, owner)))
+    }
+
+    @JavascriptInterface
+    fun pauseRide(): String {
+        if (!isTrustedCaller()) return "{}"
+        RideController.pause(appContext)
+        return rideState(null)
+    }
+
+    /**
+     * Without the location permission (an "Only this time" grant ends when Android closes the app) it asks
+     * for it first, as startRide does, and answers with "pending":"permission".
+     */
+    @JavascriptInterface
+    fun resumeRide(): String {
+        if (!isTrustedCaller()) return "{}"
+        when (ridePermission()) {
+            "granted" -> Unit
+            "ask" -> {
+                mainHandler.post { host.requestRidePermissionToResume() }
+                return rideState(null, pendingPermission = true)
+            }
+            else -> return rideState("permission")
+        }
+        return rideState(if (RideController.resume(appContext)) null else "failed")
+    }
+
+    @JavascriptInterface
+    fun finishRide(): String {
+        if (!isTrustedCaller()) return "{}"
+        RideController.finish(appContext)
+        return rideState(null)
+    }
+
+    /** Deletes the recording: after the page saved it, or when the rider discards it. */
+    @JavascriptInterface
+    fun discardRide(): String {
+        if (!isTrustedCaller()) return "{}"
+        RideController.discard(appContext)
+        return rideState(null)
+    }
+
+    @JavascriptInterface
+    fun getRideState(): String {
+        if (!isTrustedCaller()) return "{}"
+        return rideState(null)
+    }
+
+    /** Points [fromIndex, fromIndex + maxPoints) of a finished recording (at most 2,000 a call). */
+    @JavascriptInterface
+    fun getRideTrack(fromIndex: Int, maxPoints: Int): String {
+        if (!isTrustedCaller()) return "{}"
+        return RideController.trackJson(appContext, fromIndex, maxPoints)
     }
 }

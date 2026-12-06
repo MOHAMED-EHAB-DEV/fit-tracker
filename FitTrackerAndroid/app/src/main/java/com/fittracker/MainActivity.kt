@@ -15,6 +15,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
@@ -43,6 +44,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.fittracker.reminders.ReminderSyncWorker
+import com.fittracker.ride.RideController
 import com.fittracker.steps.StepRepository
 import com.fittracker.steps.StepSensorManager
 import com.fittracker.steps.StepSnapshot
@@ -50,6 +52,7 @@ import com.fittracker.steps.StepStore
 import com.fittracker.steps.StepSyncScheduler
 import com.fittracker.update.AppUpdateManager
 import com.fittracker.webview.BridgeHost
+import com.fittracker.webview.ChooserTypes
 import com.fittracker.webview.JSBridge
 import com.fittracker.widget.FitTrackerWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +78,9 @@ class MainActivity : AppCompatActivity(), BridgeHost {
         private const val PERMISSION_PREFS = "fit_tracker_permissions"
         private const val TEMP_FILE_MAX_AGE_MS = 6L * 60 * 60 * 1000
         private const val STEPS_EVENT = "fit-tracker-steps-update"
+        private const val RIDE_EVENT = "fit-tracker-ride-update"
+        /** Progress reaches the page at most once a second; a change of state at once. */
+        private const val RIDE_PUSH_INTERVAL_MS = 1000L
     }
 
     private var webView: WebView? = null
@@ -95,6 +101,14 @@ class MainActivity : AppCompatActivity(), BridgeHost {
     private var pendingChooserParams: WebChromeClient.FileChooserParams? = null
     private var cameraPhotoPath: String? = null
     private var pendingSavePath: String? = null
+
+    // Live recording: what waits for Android's location answer (a start, or a resume), and what the page last heard.
+    private var pendingRide: Pair<String, String>? = null
+    private var pendingResume = false
+    private var isInForeground = false
+    private var lastRidePushAt = 0L
+    private var lastRideState: String? = null
+    private val rideListener: () -> Unit = { runOnUiThread { pushRide(force = false) } }
 
     private val stepListener: (StepSnapshot) -> Unit = { snapshot ->
         runOnUiThread {
@@ -133,6 +147,10 @@ class MainActivity : AppCompatActivity(), BridgeHost {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> /* The web app reads the result through getReminderStatus(). */ }
+
+    private val ridePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> onRidePermissionResult() }
 
     // ---- lifecycle ----------------------------------------------------------
 
@@ -197,6 +215,7 @@ class MainActivity : AppCompatActivity(), BridgeHost {
         webView = view
 
         StepRepository.addListener(stepListener)
+        RideController.addListener(rideListener)
         cleanupTempFiles()
 
         val restored = savedInstanceState != null && view.restoreState(savedInstanceState) != null
@@ -229,7 +248,9 @@ class MainActivity : AppCompatActivity(), BridgeHost {
 
     override fun onResume() {
         super.onResume()
+        isInForeground = true
         webView?.onResume()
+        pushRide(force = true)
         updateManager.resumePendingInstall(this)
         startLiveSteps()
         if (StepSensorManager.hasActivityPermission(this) && StepSensorManager.isSupported(this)) {
@@ -239,6 +260,7 @@ class MainActivity : AppCompatActivity(), BridgeHost {
     }
 
     override fun onPause() {
+        isInForeground = false
         stopLiveSteps()
         webView?.onPause()
         try {
@@ -262,6 +284,7 @@ class MainActivity : AppCompatActivity(), BridgeHost {
     override fun onDestroy() {
         activityScope.cancel()
         StepRepository.removeListener(stepListener)
+        RideController.removeListener(rideListener)
         stopLiveSteps()
         updateManager.dismissDialogs()
         filePathCallback = null
@@ -342,6 +365,7 @@ class MainActivity : AppCompatActivity(), BridgeHost {
                 errorView.visibility = View.GONE
                 webContainer.visibility = View.VISIBLE
                 pushSteps(StepRepository.snapshot(this@MainActivity), "cache")
+                pushRide(force = true)
             }
         }
 
@@ -377,7 +401,7 @@ class MainActivity : AppCompatActivity(), BridgeHost {
             filePathCallback = callback
             pendingChooserParams = fileChooserParams
 
-            val wantsImages = acceptsImages(fileChooserParams)
+            val wantsImages = chooserTypes(fileChooserParams).wantsImages
             val hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
             if (!wantsImages || !hasCamera) {
                 launchFileChooser(includeCamera = false)
@@ -496,6 +520,89 @@ class MainActivity : AppCompatActivity(), BridgeHost {
             },
             onCancel = { pushSteps(StepRepository.snapshot(this), "sync") }
         )
+    }
+
+    // ---- live recording -----------------------------------------------------
+
+    /**
+     * Sends the recording's state (no positions) to the page, only when the page is the app's own.
+     * Progress at most once a second while the app is in front; a change of state, or an answer, always.
+     */
+    private fun pushRide(force: Boolean, error: String? = null) {
+        val view = webView ?: return
+        if (!AppConfig.isAppUrl(view.url)) return
+        val state = RideController.stateJson(this, ridePermission(), error)
+        val name = state.optString("state")
+        val now = SystemClock.elapsedRealtime()
+        if (!force && error == null && name == lastRideState && (!isInForeground || now - lastRidePushAt < RIDE_PUSH_INTERVAL_MS)) return
+        lastRideState = name
+        lastRidePushAt = now
+        view.evaluateJavascript(
+            "(function(){try{window.dispatchEvent(new CustomEvent('$RIDE_EVENT',{detail:$state}));}catch(e){}})();",
+            null
+        )
+    }
+
+    override fun ridePermission(): String {
+        val permission = Manifest.permission.ACCESS_FINE_LOCATION
+        return when {
+            isGranted(permission) -> "granted"
+            isPermanentlyDenied(permission) -> "blocked"
+            else -> "ask"
+        }
+    }
+
+    override fun requestRidePermission(activity: String, owner: String) {
+        if (isFinishing || isDestroyed) return
+        pendingRide = activity to owner
+        pendingResume = false
+        launchRidePermission()
+    }
+
+    override fun requestRidePermissionToResume() {
+        if (isFinishing || isDestroyed) return
+        pendingRide = null
+        pendingResume = true
+        launchRidePermission()
+    }
+
+    /** Android's own question: precise and approximate location, and on Android 13+ the recording's notification. */
+    private fun launchRidePermission() {
+        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        // The recording's notification; Android 13+ asks for it separately.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val notifications = Manifest.permission.POST_NOTIFICATIONS
+            if (!isGranted(notifications) && !isPermanentlyDenied(notifications)) permissions.add(notifications)
+        }
+        permissions.forEach { markAsked(it) }
+        try {
+            ridePermissionLauncher.launch(permissions.toTypedArray())
+        } catch (e: ActivityNotFoundException) {
+            pendingRide = null
+            pendingResume = false
+            pushRide(force = true, error = "permission")
+        }
+    }
+
+    private fun onRidePermissionResult() {
+        val request = pendingRide
+        val resume = pendingResume
+        pendingRide = null
+        pendingResume = false
+        if (request == null && !resume) {
+            pushRide(force = true)
+            return
+        }
+        if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            pushRide(force = true, error = "permission")
+            return
+        }
+        if (request != null) {
+            val result = RideController.start(this, request.first, request.second)
+            pushRide(force = true, error = RideController.errorOf(result))
+        } else {
+            pushRide(force = true, error = if (RideController.resume(this)) null else "failed")
+        }
     }
 
     // ---- permissions helpers ------------------------------------------------
@@ -620,24 +727,9 @@ class MainActivity : AppCompatActivity(), BridgeHost {
 
     // ---- file chooser -------------------------------------------------------
 
-    private fun requestedMimeTypes(params: WebChromeClient.FileChooserParams?): List<String> {
-        val raw = params?.acceptTypes.orEmpty()
-            .flatMap { it.split(",") }
-            .map { it.trim().lowercase() }
-            .filter { it.isNotEmpty() }
-        return raw.mapNotNull { type ->
-            when {
-                type.startsWith(".") -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(type.removePrefix("."))
-                type.contains("/") -> type
-                else -> null
-            }
-        }.distinct()
-    }
-
-    private fun acceptsImages(params: WebChromeClient.FileChooserParams?): Boolean {
-        val types = requestedMimeTypes(params)
-        return types.isEmpty() || types.any { it.startsWith("image/") || it == "*/*" }
-    }
+    /** The page's accept list as the chooser's filter: an extension Android does not know (.fit) offers every file. */
+    private fun chooserTypes(params: WebChromeClient.FileChooserParams?): ChooserTypes.Result =
+        ChooserTypes.from(params?.acceptTypes) { extension -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) }
 
     private fun cameraDir(): File = File(cacheDir, "camera").apply { mkdirs() }
 
@@ -665,7 +757,7 @@ class MainActivity : AppCompatActivity(), BridgeHost {
     private fun launchFileChooser(includeCamera: Boolean) {
         if (filePathCallback == null) return
         val params = pendingChooserParams
-        val mimeTypes = requestedMimeTypes(params)
+        val mimeTypes = chooserTypes(params).mimeTypes
         val contentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             if (mimeTypes.size == 1) {

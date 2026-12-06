@@ -202,4 +202,7 @@ dependencies {
 
     // Markdown Parser & Renderer
     implementation("io.noties.markwon:core:4.6.2")
+
+    // JVM unit tests: the ride recording's logic and the file chooser's types (plain Kotlin, no phone needed)
+    testImplementation("junit:junit:4.13.2")
 }

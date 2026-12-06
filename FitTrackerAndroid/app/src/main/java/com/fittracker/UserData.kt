@@ -40,7 +40,11 @@ object UserData {
         FitTrackerWidgetUpdater.updateAllWidgets(context)
     }
 
-    /** Logout or account switch: forget everything about this user. */
+    /**
+     * Logout or account switch: forget everything about this user. A recording on the phone is not deleted
+     * here: the login page calls this on every visit, an expired session's included. It stays with the
+     * account that recorded it; another account never sees it, and that account's Start replaces it.
+     */
     fun clearAll(context: Context) {
         StepSyncScheduler.cancelAll(context)
         ReminderSyncWorker.cancelAll(context)
