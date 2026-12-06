@@ -1,0 +1,56 @@
+# Compiles the Android app and runs its JVM unit tests on every push and pull
+# request that touches it, on any branch, plus the release variant's R8
+# shrinking and vital lint checks (the steps of a release build that need no
+# signing key). It signs nothing, uploads nothing and publishes nothing:
+# releases stay with build-apk.yml (on main only). Native code reaches main
+# only after this job is green on its branch.
+name: Android compile
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "FitTrackerAndroid/**"
+      - ".github/workflows/android-compile.yml"
+  pull_request:
+    paths:
+      - "FitTrackerAndroid/**"
+      - ".github/workflows/android-compile.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile, run the unit tests, shrink and lint the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: FitTrackerAndroid
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Compile and run the unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug :app:testDebugUnitTest --stacktrace
+
+      # assembleRelease refuses to run without the signing secrets (build.gradle.kts),
+      # so the release's own checks run as separate tasks.
+      - name: Shrink and lint the release variant (unsigned)
+        run: ./gradlew :app:minifyReleaseWithR8 :app:lintVitalRelease --stacktrace
