@@ -1,12 +1,31 @@
 import { z } from "zod";
 import { boundedInt, boundedNumber, objectId, weekdayKey, weightUnit } from "@/lib/validation/common";
 import { EQUIPMENT, EXERCISE_CATEGORIES, MUSCLE_GROUPS, PRIMARY_MUSCLES, SET_TYPES, TRACKING_TYPES } from "@/lib/workouts/taxonomy";
+import { CARDIO_LIMITS as C, isEffortValue } from "@/lib/workouts/cardio-limits";
+import { ACTIVITY_KEYS } from "@/lib/workouts/activities";
+import { MAX_SESSIONS_PER_DAY } from "@/lib/workouts/week-plan";
 
 const setType = z.enum(SET_TYPES);
 const isoDate = z.string().datetime({ offset: true });
 
 const nullableInt = (min: number, max: number) => boundedInt(min, max).nullable().optional().default(null);
 const nullableNumber = (min: number, max: number) => boundedNumber(min, max).nullable().optional().default(null);
+// Cardio values have no default: a gym set sends none and stores none.
+const optionalInt = (min: number, max: number) => boundedInt(min, max).nullable().optional();
+const optionalNumber = (min: number, max: number) => boundedNumber(min, max).nullable().optional();
+
+/** Session effort: 1 to 10 in halves. */
+export const effortValue = z.number().refine(isEffortValue, "Effort is a number from 1 to 10, in halves");
+
+/** Heart rate, power and climb of a cardio set, and its targets. */
+const cardioSetFields = {
+  avgHr: optionalInt(C.heartRate.min, C.heartRate.max),
+  maxHr: optionalInt(C.heartRate.min, C.heartRate.max),
+  avgPowerW: optionalInt(C.powerW.min, C.powerW.max),
+  elevationGainM: optionalInt(C.elevationGainM.min, C.elevationGainM.max),
+  targetZone: optionalInt(C.zone.min, C.zone.max),
+  targetDistanceM: optionalNumber(C.distanceM.min, C.distanceM.max),
+};
 
 // ----- Routines -------------------------------------------------------------
 
@@ -17,6 +36,8 @@ export const routineSetSchema = z.object({
   targetWeightKg: nullableNumber(0, 2000),
   targetDurationSec: nullableInt(0, 86_400),
   targetRpe: nullableNumber(1, 10),
+  targetZone: cardioSetFields.targetZone,
+  targetDistanceM: cardioSetFields.targetDistanceM,
 });
 
 export const routineExerciseSchema = z.object({
@@ -61,6 +82,7 @@ export const sessionSetSchema = z.object({
   targetRepMax: nullableInt(0, 1000),
   targetWeightKg: nullableNumber(0, 2000),
   targetDurationSec: nullableInt(0, 86_400),
+  ...cardioSetFields,
 });
 
 export const sessionExerciseSchema = z.object({
@@ -90,11 +112,41 @@ export const sessionSaveSchema = z.object({
   startedAt: isoDate.optional(),
   /** For completed sessions and past workouts: how long it took. */
   durationSec: boundedInt(0, 86_400).optional(),
+  /** The user's effort for the whole session (null clears it). */
+  effort: effortValue.nullable().optional(),
 });
 
 export const sessionFinishSchema = sessionSaveSchema.extend({
   endedAt: isoDate.optional(),
 });
+
+/** Longest session the cardio log takes: what calories credit at most (12 hours). */
+export const CARDIO_LOG_MAX_SECONDS = 12 * 60 * 60;
+
+/**
+ * A cardio session that already happened, logged in one request (the "Add
+ * cardio" form, a confirmed Coach card). One activity, one continuous piece.
+ */
+export const cardioLogSchema = z
+  .object({
+    activity: z.enum(ACTIVITY_KEYS),
+    /** When it ended; now when absent. */
+    endedAt: isoDate.optional(),
+    durationSec: boundedInt(60, CARDIO_LOG_MAX_SECONDS),
+    distanceM: optionalNumber(C.distanceM.min, C.distanceM.max),
+    effort: effortValue.nullable().optional(),
+    avgHr: cardioSetFields.avgHr,
+    maxHr: cardioSetFields.maxHr,
+    avgPowerW: cardioSetFields.avgPowerW,
+    elevationGainM: cardioSetFields.elevationGainM,
+    notes: z.string().trim().max(1000).optional(),
+    /** Made by the form for each set of values, so a retry after a lost answer finds the session instead of adding a second. */
+    requestId: objectId.optional(),
+  })
+  .refine((log) => log.avgHr == null || log.maxHr == null || log.maxHr >= log.avgHr, {
+    message: "The maximum heart rate cannot be below the average",
+    path: ["maxHr"],
+  });
 
 export const sessionListQuerySchema = z.object({
   cursor: isoDate.optional(),
@@ -125,11 +177,19 @@ export const exerciseFilterSchema = z.object({
 export const weeklyScheduleSchema = z.object({
   days: z
     .array(
-      z.object({
-        dayOfWeek: weekdayKey,
-        routineId: objectId.nullable(),
-        isRestDay: z.boolean(),
-      })
+      z
+        .object({
+          dayOfWeek: weekdayKey,
+          // Up to two routines, in order. An older page sends one `routineId` instead; it still works.
+          routineIds: z.array(objectId).max(MAX_SESSIONS_PER_DAY).optional(),
+          routineId: objectId.nullable().optional(),
+          isRestDay: z.boolean(),
+        })
+        // Both shapes go through to `setWeeklySchedule`, which treats the older one with care.
+        .refine(
+          (day) => !day.routineIds || new Set(day.routineIds).size === day.routineIds.length,
+          "A routine can be planned once a day"
+        )
     )
     .length(7)
     .refine((days) => new Set(days.map((day) => day.dayOfWeek)).size === 7, "Each weekday must appear once"),
@@ -139,3 +199,4 @@ export type RoutineExerciseInput = z.infer<typeof routineExerciseSchema>;
 export type SessionExerciseInput = z.infer<typeof sessionExerciseSchema>;
 export type SessionSaveInput = z.infer<typeof sessionSaveSchema>;
 export type SessionFinishInput = z.infer<typeof sessionFinishSchema>;
+export type CardioLogInput = z.infer<typeof cardioLogSchema>;

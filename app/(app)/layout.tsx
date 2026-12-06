@@ -10,6 +10,7 @@ import { AppContent } from "@/components/shared/AppContent";
 import { HeaderSlotProvider } from "@/components/shared/HeaderSlot";
 import { AppLifecycle } from "@/components/shared/AppLifecycle";
 import { ActiveSessionBar } from "@/components/workout/ActiveSessionBar";
+import { RideSync } from "@/components/workout/ride/RideSync";
 import { InstallPwaBanner } from "@/components/pwa/InstallPwaBanner";
 import { ScreenSkeleton } from "@/components/ui/Skeleton";
 import { SkipLink } from "@/components/shared/SkipLink";
@@ -49,6 +50,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
       </div>
       <TabBar />
       <ActiveSessionBar initial={active} />
+      <RideSync />
       <InstallPwaBanner />
       <AppLifecycle />
     </UserProvider>

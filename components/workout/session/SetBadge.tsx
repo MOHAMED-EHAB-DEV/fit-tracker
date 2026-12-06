@@ -4,6 +4,7 @@ import React from "react";
 import { Trash2 } from "lucide-react";
 import { NumberField } from "@/components/ui/NumberField";
 import { Popover } from "@/components/ui/Popover";
+import { EffortPicker } from "@/components/workout/cardio/EffortPicker";
 import { fromKg, toKg, type WeightUnit } from "@/lib/fitness/units";
 import { SET_TYPES, SET_TYPE_LABELS, type SetType } from "@/lib/workouts/taxonomy";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,11 @@ export interface SetBadgeProps {
   /** Effort of the set (live) or the target effort (routine). */
   rpe: number | null;
   rpeLabel?: string;
+  /**
+   * "strength" (the default): RPE 6 to 10, as always. "cardio": effort 1 to
+   * 10 with words, the scale behind a session's load.
+   */
+  effortScale?: "strength" | "cardio";
   /** The accented look of the set that is up next. */
   highlighted?: boolean;
   /** Bodyweight exercises: the set's added weight, edited here. */
@@ -46,7 +52,8 @@ export function SetBadge({
   type,
   ordinal,
   rpe,
-  rpeLabel = "Effort (RPE, optional)",
+  rpeLabel,
+  effortScale = "strength",
   highlighted = false,
   addedWeight = null,
   onChange,
@@ -54,6 +61,7 @@ export function SetBadge({
 }: SetBadgeProps) {
   const label = SET_TYPE_LABELS[type];
   const badge = type === "working" ? String(ordinal) : label.short;
+  const effortLabel = rpeLabel ?? (effortScale === "cardio" ? "Effort (1–10, optional)" : "Effort (RPE, optional)");
 
   return (
     <Popover
@@ -89,25 +97,35 @@ export function SetBadge({
               ))}
             </div>
           </div>
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-ink-3">{rpeLabel}</p>
-            <div role="group" aria-label={rpeLabel} className="flex flex-wrap gap-1.5">
-              {RPE_CHOICES.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={rpe === value}
-                  onClick={() => onChange({ rpe: rpe === value ? null : value })}
-                  className={cn(
-                    "h-9 min-w-10 rounded-chip border px-2 font-mono text-[13px] tabular-nums transition-colors cursor-pointer",
-                    rpe === value ? "border-ink bg-ink text-ink-inverse" : "border-line bg-elevated text-ink hover:border-line-strong"
-                  )}
-                >
-                  {value}
-                </button>
-              ))}
+          {effortScale === "cardio" ? (
+            <EffortPicker
+              compact
+              value={rpe}
+              onChange={(value) => onChange({ rpe: value })}
+              label={effortLabel}
+              labelClassName="mb-1.5 text-xs font-medium text-ink-3"
+            />
+          ) : (
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-ink-3">{effortLabel}</p>
+              <div role="group" aria-label={effortLabel} className="flex flex-wrap gap-1.5">
+                {RPE_CHOICES.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={rpe === value}
+                    onClick={() => onChange({ rpe: rpe === value ? null : value })}
+                    className={cn(
+                      "h-9 min-w-10 rounded-chip border px-2 font-mono text-[13px] tabular-nums transition-colors cursor-pointer",
+                      rpe === value ? "border-ink bg-ink text-ink-inverse" : "border-line bg-elevated text-ink hover:border-line-strong"
+                    )}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
           {addedWeight && (
             <div>
               <p className="mb-1.5 text-xs font-medium text-ink-3">Added weight</p>

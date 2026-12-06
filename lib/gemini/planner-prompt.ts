@@ -5,6 +5,10 @@ export interface PlannerPromptContext {
   /** Events already on the day; the plan must work around them. */
   existingEvents: Array<{ title: string; startTime: string; endTime?: string; recurring: boolean }>;
   recentWorkouts?: Array<{ name: string; date: string }>;
+  /** The week plan's sessions for this weekday, in order (at most two). */
+  plannedSessions?: Array<{ name: string; kind: "gym" | "cardio" | "mixed"; minutes: number }>;
+  /** The week plan marks this weekday as a rest day. */
+  plannedRestDay?: boolean;
   nutritionGoal?: { calories: number | null; protein: number | null };
   userGoal?: string | null; // "cut" | "maintain" | "bulk"
   notes?: string; // free text from the user
@@ -48,6 +52,16 @@ export function buildPlannerUserPrompt(context: PlannerPromptContext): string {
   for (const event of context.existingEvents) {
     const range = event.endTime ? `${event.startTime}-${event.endTime}` : event.startTime;
     lines.push(`  - ${range} ${clean(event.title, 80)}${event.recurring ? " (repeats)" : ""}`);
+  }
+
+  if (context.plannedSessions && context.plannedSessions.length > 0) {
+    const apart = context.plannedSessions.length > 1 ? ", a few hours apart" : "";
+    lines.push(`Planned training from the user's week plan (schedule each as a workout event${apart}):`);
+    for (const session of context.plannedSessions) {
+      lines.push(`  - ${clean(session.name, 60)} (${session.kind}, about ${Math.round(session.minutes)} min)`);
+    }
+  } else if (context.plannedRestDay) {
+    lines.push("Planned training: a rest day in the user's week plan.");
   }
 
   if (context.recentWorkouts && context.recentWorkouts.length > 0) {

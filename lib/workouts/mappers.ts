@@ -1,6 +1,8 @@
 import type { IRoutine, IRoutineExercise } from "@/lib/db/models/Routine";
 import type { ISessionExercise, IWorkoutSession } from "@/lib/db/models/WorkoutSession";
 import type { MuscleGroup } from "@/lib/workouts/taxonomy";
+import { isActivityKey, type ActivityKey } from "@/lib/workouts/activities";
+import { SESSION_SOURCES, type SessionSource } from "@/lib/workouts/cardio-limits";
 import type {
   RoutineDTO,
   RoutineExerciseDTO,
@@ -18,6 +20,28 @@ function uniqueGroups(exercises: Array<{ muscleGroup: MuscleGroup }>): MuscleGro
   return Array.from(new Set(exercises.map((exercise) => exercise.muscleGroup).filter(Boolean)));
 }
 
+/** The optional cardio keys of a stored object, copied only when they hold a number. */
+function numbersOf<K extends string>(source: Partial<Record<K, number | null | undefined>>, keys: readonly K[]): Partial<Record<K, number>> {
+  const result: Partial<Record<K, number>> = {};
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) result[key] = value;
+  }
+  return result;
+}
+
+const SESSION_SET_CARDIO_KEYS = ["avgHr", "maxHr", "avgPowerW", "elevationGainM", "targetZone", "targetDistanceM"] as const;
+const ROUTINE_SET_CARDIO_KEYS = ["targetZone", "targetDistanceM"] as const;
+
+function activityField(value: unknown): { activity?: ActivityKey } {
+  return isActivityKey(value) ? { activity: value } : {};
+}
+
+/** The stored source, or null when none was stored (a live workout, a past log, an older session). */
+function sourceOf(value: unknown): SessionSource | null {
+  return (SESSION_SOURCES as readonly string[]).includes(value as string) ? (value as SessionSource) : null;
+}
+
 export function toRoutineExerciseDTO(exercise: IRoutineExercise): RoutineExerciseDTO {
   return {
     id: String(exercise._id),
@@ -30,6 +54,7 @@ export function toRoutineExerciseDTO(exercise: IRoutineExercise): RoutineExercis
     restSec: exercise.restSec ?? null,
     notes: exercise.notes || "",
     supersetGroup: exercise.supersetGroup ?? null,
+    ...activityField(exercise.activity),
     sets: (exercise.sets || []).map((set) => ({
       type: set.type || "working",
       repMin: set.repMin ?? null,
@@ -37,6 +62,7 @@ export function toRoutineExerciseDTO(exercise: IRoutineExercise): RoutineExercis
       targetWeightKg: set.targetWeightKg ?? null,
       targetDurationSec: set.targetDurationSec ?? null,
       targetRpe: set.targetRpe ?? null,
+      ...numbersOf(set, ROUTINE_SET_CARDIO_KEYS),
     })),
   };
 }
@@ -77,6 +103,9 @@ function toTotals(session: IWorkoutSession): SessionTotalsDTO {
     reps: session.totals?.reps || 0,
     calories: session.totals?.calories || 0,
     prCount: session.totals?.prCount || 0,
+    distanceM: session.totals?.distanceM || 0,
+    cardioSec: session.totals?.cardioSec || 0,
+    load: typeof session.totals?.load === "number" ? session.totals.load : null,
   };
 }
 
@@ -92,6 +121,7 @@ export function toSessionExerciseDTO(exercise: ISessionExercise): SessionExercis
     restSec: exercise.restSec ?? null,
     notes: exercise.notes || "",
     supersetGroup: exercise.supersetGroup ?? null,
+    ...activityField(exercise.activity),
     sets: (exercise.sets || []).map((set) => ({
       id: String(set._id),
       type: set.type || "working",
@@ -107,6 +137,7 @@ export function toSessionExerciseDTO(exercise: ISessionExercise): SessionExercis
       targetWeightKg: set.targetWeightKg ?? null,
       targetDurationSec: set.targetDurationSec ?? null,
       prKinds: set.prKinds || [],
+      ...numbersOf(set, SESSION_SET_CARDIO_KEYS),
     })),
   };
 }
@@ -126,6 +157,9 @@ export function toSessionDTO(session: IWorkoutSession): SessionDTO {
     totals: toTotals(session),
     version: session.version || 0,
     isPastLog: Boolean(session.isPastLog),
+    effort: typeof session.effort === "number" ? session.effort : null,
+    source: sourceOf(session.source),
+    trackId: session.trackId ? String(session.trackId) : null,
   };
 }
 
@@ -145,5 +179,8 @@ export function toSessionSummaryDTO(session: IWorkoutSession): SessionSummaryDTO
     muscleGroups: uniqueGroups(exercises),
     totals: toTotals(session),
     isPastLog: Boolean(session.isPastLog),
+    activities: exercises.map((exercise) => exercise.activity).filter(isActivityKey),
+    effort: typeof session.effort === "number" ? session.effort : null,
+    source: sourceOf(session.source),
   };
 }

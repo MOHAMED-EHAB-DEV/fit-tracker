@@ -4,6 +4,8 @@ import { getDb } from "@/lib/db/mongoose";
 import ExerciseCatalog, { resolveExerciseMeta } from "@/lib/db/models/ExerciseCatalog";
 import { badRequest, conflict, notFound } from "@/lib/api/errors";
 import { normalizeExerciseName, type MuscleGroup, type TrackingType } from "@/lib/workouts/taxonomy";
+import { isActivityKey, type ActivityKey } from "@/lib/workouts/activities";
+import { ensureCardioCatalog } from "@/lib/workouts/cardio-catalog";
 import type { ExerciseDTO } from "@/lib/workouts/types";
 
 /** Exercises a user may see: the global catalog plus their own custom ones. */
@@ -32,6 +34,7 @@ interface CatalogDoc {
   images?: string[];
   instructions?: string[];
   metValue?: number;
+  activity?: string | null;
 }
 
 function cleanList(values: unknown): string[] {
@@ -58,6 +61,8 @@ export function toExerciseDTO(doc: CatalogDoc, detailed: boolean = false): Exerc
     isCustom: Boolean(doc.isCustom),
     image: images[0] || null,
   };
+  // Only the built-in cardio entries carry a key; nothing is added for the others.
+  if (isActivityKey(doc.activity)) dto.activity = doc.activity;
   if (detailed) {
     dto.images = images;
     dto.instructions = cleanList(doc.instructions);
@@ -72,8 +77,10 @@ export function toExerciseDTO(doc: CatalogDoc, detailed: boolean = false): Exerc
  */
 export async function listExerciseCatalog(userId: string): Promise<ExerciseDTO[]> {
   await getDb();
+  // Lazily makes sure the built-in cardio activities are in the list. Best effort: the list never fails for it.
+  await ensureCardioCatalog().catch(() => undefined);
   const docs = await ExerciseCatalog.find({ ...visibleTo(userId), ...notArchived })
-    .select("name normalizedName primaryMuscle secondaryMuscles muscleGroup equipment category trackingType level force mechanic isCustom images")
+    .select("name normalizedName primaryMuscle secondaryMuscles muscleGroup equipment category trackingType level force mechanic isCustom images activity")
     .slice("images", 1)
     .sort({ name: 1 })
     .lean();
@@ -95,6 +102,8 @@ export interface ExerciseSnapshot {
   muscleGroup: MuscleGroup;
   trackingType: TrackingType;
   metValue: number;
+  /** The built-in cardio activity, for the entries that are one. */
+  activity: ActivityKey | null;
 }
 
 /**
@@ -116,7 +125,7 @@ export async function loadExerciseSnapshots(
     ...visibleTo(userId),
     ...(options.allowArchived ? {} : notArchived),
   })
-    .select("name normalizedName primaryMuscle muscleGroup equipment category trackingType metValue")
+    .select("name normalizedName primaryMuscle muscleGroup equipment category trackingType metValue activity")
     .lean();
 
   for (const doc of docs) {
@@ -128,6 +137,7 @@ export async function loadExerciseSnapshots(
       muscleGroup: meta.muscleGroup,
       trackingType: meta.trackingType,
       metValue: typeof doc.metValue === "number" && doc.metValue >= 1 ? doc.metValue : 5,
+      activity: isActivityKey(doc.activity) ? doc.activity : null,
     });
   }
   return snapshots;

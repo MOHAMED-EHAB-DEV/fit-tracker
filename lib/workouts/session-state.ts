@@ -335,7 +335,11 @@ export function sessionReducer(state: SessionDTO, action: SessionAction): Sessio
   }
 }
 
-/** A session exercise for a catalog entry, shaped like the user's last time. */
+/**
+ * A session exercise for a catalog entry, shaped like the user's last time.
+ * A cardio exercise starts with one set (one set is one continuous piece:
+ * the whole ride), with last time's first working set as its target.
+ */
 export function exerciseFromCatalog(
   exercise: ExerciseDTO,
   unit: WeightUnit,
@@ -343,17 +347,25 @@ export function exerciseFromCatalog(
   defaultRestSec: number | null
 ): SessionExerciseDTO {
   const lastSets = previous?.sets || [];
-  const sets: SessionSetDTO[] =
-    lastSets.length > 0
-      ? lastSets.map((set) =>
-          emptySet(set.type, {
-            targetWeightKg: set.weightKg,
-            targetRepMin: set.reps,
-            targetRepMax: set.reps,
-            targetDurationSec: set.durationSec,
-          })
-        )
-      : [emptySet(), emptySet(), emptySet()];
+  let sets: SessionSetDTO[];
+  if (exercise.trackingType === "cardio") {
+    const last = lastSets.find((set) => set.type !== "warmup") ?? lastSets[0];
+    sets = [
+      emptySet("working", last ? { targetDurationSec: last.durationSec, ...(last.distanceM ? { targetDistanceM: last.distanceM } : {}) } : {}),
+    ];
+  } else {
+    sets =
+      lastSets.length > 0
+        ? lastSets.map((set) =>
+            emptySet(set.type, {
+              targetWeightKg: set.weightKg,
+              targetRepMin: set.reps,
+              targetRepMax: set.reps,
+              targetDurationSec: set.durationSec,
+            })
+          )
+        : [emptySet(), emptySet(), emptySet()];
+  }
 
   return {
     id: newId(),
@@ -366,8 +378,21 @@ export function exerciseFromCatalog(
     restSec: defaultRestSec,
     notes: "",
     supersetGroup: null,
+    ...(exercise.activity ? { activity: exercise.activity } : {}),
     sets,
   };
+}
+
+const CARDIO_SET_FIELDS = ["avgHr", "maxHr", "avgPowerW", "elevationGainM", "targetZone", "targetDistanceM"] as const;
+
+/** A set's cardio readings and targets that have a value: none for a gym set, so its request is as before. */
+function cardioFieldsOf(set: SessionDTO["exercises"][number]["sets"][number]) {
+  const fields: Partial<Record<(typeof CARDIO_SET_FIELDS)[number], number>> = {};
+  for (const key of CARDIO_SET_FIELDS) {
+    const value = set[key];
+    if (typeof value === "number") fields[key] = value;
+  }
+  return fields;
 }
 
 /** The request body for saving or finishing a session. */
@@ -393,6 +418,8 @@ export function toSessionInput(session: SessionDTO) {
       targetRepMax: set.targetRepMax,
       targetWeightKg: set.targetWeightKg,
       targetDurationSec: set.targetDurationSec,
+      // Cardio readings and targets travel with the set, so a save never drops them.
+      ...cardioFieldsOf(set),
     })),
   }));
 }

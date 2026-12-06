@@ -13,7 +13,8 @@ import {
 import { MODEL_CHAINS } from "@/lib/gemini/models";
 import { PLANNER_SYSTEM_INSTRUCTION, buildPlannerUserPrompt } from "@/lib/gemini/planner-prompt";
 import { computeTargets } from "@/lib/users/profile";
-import { formatDateString } from "@/lib/time";
+import { formatDateString, weekdayOfDateString } from "@/lib/time";
+import { getWeeklySchedule } from "@/lib/workouts/schedule";
 import { listEventsForDate } from "@/lib/planner/service";
 import { normalizeAiPlanEvents } from "@/lib/planner/ai-plan";
 import { MAX_AI_EVENTS, plannerGenerateSchema } from "@/lib/validation/planner";
@@ -49,7 +50,7 @@ export const POST = route({ body: plannerGenerateSchema, rateLimit: RATE_LIMITS.
   await getDb();
   const userId = session.userId;
 
-  const [user, habits, recentSessions, nutritionPlan, existingEvents] = await Promise.all([
+  const [user, habits, recentSessions, nutritionPlan, existingEvents, schedule] = await Promise.all([
     User.findById(userId).select("fitnessProfile computed").lean(),
     Habit.find({ userId, isActive: true }).select("_id name emoji").sort({ order: 1 }).lean(),
     WorkoutSession.find({ userId, status: "completed" })
@@ -59,7 +60,14 @@ export const POST = route({ body: plannerGenerateSchema, rateLimit: RATE_LIMITS.
       .lean(),
     NutritionPlan.findOne({ assignedTo: userId }).sort({ updatedAt: -1 }).select("targetCalories targetProteinG").lean(),
     listEventsForDate(userId, body.date),
+    // The week plan only adds detail: a failed read plans the day without it.
+    getWeeklySchedule(userId, session.weekStartDay).catch((err) => {
+      console.error("[planner/generate] week plan", err);
+      return [];
+    }),
   ]);
+  // The week plan's sessions for the planned day (name, kind and rough minutes only).
+  const plannedDay = schedule.find((day) => day.dayOfWeek === weekdayOfDateString(body.date));
 
   const profile = user?.fitnessProfile;
   const targets = profile ? computeTargets(profile) : null;
@@ -77,6 +85,8 @@ export const POST = route({ body: plannerGenerateSchema, rateLimit: RATE_LIMITS.
       recurring: event.recurrence !== "once",
     })),
     recentWorkouts: recentSessions.map((s) => ({ name: s.name, date: s.localDate })),
+    plannedSessions: plannedDay?.routines.map((routine) => ({ name: routine.name, kind: routine.kind, minutes: routine.minutes })),
+    plannedRestDay: plannedDay?.isRestDay ?? false,
     nutritionGoal: calories || protein ? { calories, protein } : undefined,
     userGoal: profile?.goal || null,
     notes: body.notes,

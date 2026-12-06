@@ -12,8 +12,13 @@ import { computeTargets } from "@/lib/users/profile";
 import { clampDays, defaultDaysForType, type CoachDataType } from "@/lib/gemini/command-parser";
 import {
   average,
+  cardioByKind,
+  cardioKindLine,
+  cardioSessionLine,
+  hasCardio,
   nutritionStats,
   perWeek,
+  sessionKinds,
   topSetsByExercise,
   weightTrend,
   windowStart,
@@ -21,6 +26,8 @@ import {
   type ContextSession,
   type DayTotals,
 } from "@/lib/assistant/context-math";
+import { formatDurationShort } from "@/lib/workouts/calc";
+import { formatKm, shownDurationSec } from "@/lib/workouts/format";
 import type { DataContextSummary } from "@/types/gemini";
 
 export interface CompressOptions {
@@ -39,6 +46,37 @@ export interface CompressedResult {
 const fmt = (value: number) => Math.round(value).toLocaleString("en-US");
 const orNotSet = (value: number | null | undefined, suffix: string) =>
   typeof value === "number" && value > 0 ? `${fmt(value)} ${suffix}` : "not set";
+
+/** A finished workout in the "today" block: sets and volume for gym work, time and distance for cardio. */
+function todaySessionText(
+  session: {
+    name: string;
+    durationSec?: number | null;
+    totals?: {
+      completedSets?: number | null;
+      volumeKg?: number | null;
+      distanceM?: number | null;
+      cardioSec?: number | null;
+      load?: number | null;
+    } | null;
+    exercises?: Array<{ trackingType: string }>;
+  },
+  weightUnit: WeightUnit
+): string {
+  const exercises = session.exercises || [];
+  const cardio = exercises.some((exercise) => exercise.trackingType === "cardio");
+  if (!cardio) return `${session.name} (${session.totals?.completedSets || 0} sets, ${formatVolume(session.totals?.volumeKg, weightUnit)})`;
+  const cardioOnly = exercises.every((exercise) => exercise.trackingType === "cardio");
+  const parts = [
+    // The longer of the session's own time and its cardio time, as the screens show it.
+    formatDurationShort(shownDurationSec(session.durationSec, session.totals?.cardioSec)),
+    cardioOnly ? null : `${session.totals?.completedSets || 0} sets`,
+    (session.totals?.volumeKg || 0) > 0 ? formatVolume(session.totals?.volumeKg, weightUnit) : null,
+    (session.totals?.distanceM || 0) > 0 ? formatKm(session.totals?.distanceM || 0) : null,
+    session.totals?.load != null ? `load ${session.totals.load}` : null,
+  ].filter(Boolean);
+  return `${session.name} (${parts.join(", ")})`;
+}
 
 /**
  * Builds the text block of the user's own data that the coach sees.
@@ -76,7 +114,7 @@ export async function compressDataForCoach(options: CompressOptions): Promise<Co
     const [todayLog, meals, sessions] = await Promise.all([
       DailyLog.findOne({ userId, dateString: today }).select("waterMl steps").lean(),
       Meal.find({ userId, dateString: today }).sort({ loggedAt: 1 }).select("mealType description macros").lean(),
-      WorkoutSession.find({ userId, status: "completed", localDate: today }).select("name totals durationSec").lean(),
+      WorkoutSession.find({ userId, status: "completed", localDate: today }).select("name totals durationSec exercises.trackingType").lean(),
     ]);
     recordsCount = meals.length + sessions.length + (todayLog ? 1 : 0);
     const sum = (pick: (m: (typeof meals)[number]) => number | undefined) => meals.reduce((s, m) => s + (pick(m) || 0), 0);
@@ -90,7 +128,7 @@ export async function compressDataForCoach(options: CompressOptions): Promise<Co
       `Protein: ${fmt(protein)} g${proteinTarget ? ` of ${fmt(proteinTarget)} g` : ""} | Carbs: ${fmt(sum((m) => m.macros?.carbs))} g | Fat: ${fmt(sum((m) => m.macros?.fat))} g`,
       `Water: ${fmt(todayLog?.waterMl || 0)} ml${waterGoal ? ` of ${fmt(waterGoal)}` : ""} | Steps: ${fmt(todayLog?.steps || 0)}${stepGoal ? ` of ${fmt(stepGoal)}` : ""}`,
       sessions.length
-        ? `Completed workouts: ${sessions.map((s) => `${s.name} (${s.totals?.completedSets || 0} sets, ${formatVolume(s.totals?.volumeKg, weightUnit)})`).join(", ")}`
+        ? `Completed workouts: ${sessions.map((s) => todaySessionText(s, weightUnit)).join(", ")}`
         : "Completed workouts: none yet",
       meals.length ? "Meals:" : "Meals: none logged yet"
     );
@@ -154,9 +192,10 @@ export async function compressDataForCoach(options: CompressOptions): Promise<Co
   }
 
   if (dataType === "workouts" || dataType === "all" || dataType === "progress") {
+    // Never the track: a route's coordinates are not sent to the AI.
     const raw = await WorkoutSession.find({ userId, status: "completed", localDate: { $gte: start, $lte: today } })
       .sort({ localDate: 1, endedAt: 1 })
-      .select("localDate name durationSec totals exercises")
+      .select("localDate name durationSec totals exercises effort")
       .lean();
     recordsCount += raw.length;
 
@@ -165,16 +204,26 @@ export async function compressDataForCoach(options: CompressOptions): Promise<Co
       name: s.name,
       durationSec: s.durationSec ?? null,
       volumeKg: s.totals?.volumeKg || 0,
+      effort: s.effort ?? null,
+      distanceM: s.totals?.distanceM ?? 0,
+      cardioSec: s.totals?.cardioSec ?? 0,
+      load: s.totals?.load ?? null,
       exercises: (s.exercises || []).map((e) => ({
         name: e.name,
         muscleGroup: e.muscleGroup,
         trackingType: e.trackingType,
+        activity: e.activity ?? null,
         sets: (e.sets || []).map((set) => ({
           type: set.type,
           weightKg: set.weightKg,
           reps: set.reps,
           durationSec: set.durationSec,
           distanceM: set.distanceM,
+          rpe: set.rpe ?? null,
+          avgHr: set.avgHr ?? null,
+          maxHr: set.maxHr ?? null,
+          avgPowerW: set.avgPowerW ?? null,
+          elevationGainM: set.elevationGainM ?? null,
           done: set.done,
           prKinds: set.prKinds || [],
         })),
@@ -183,7 +232,9 @@ export async function compressDataForCoach(options: CompressOptions): Promise<Co
 
     const muscleSets = workingSetsByMuscle(sessions);
     const totalVolume = sessions.reduce((sum, s) => sum + s.volumeKg, 0);
-    const durations = sessions.map((s) => s.durationSec).filter((d): d is number => typeof d === "number" && d > 0);
+    // A session's time as the screens show it: a gym session's own time, the cardio time when that is longer.
+    const shownTime = (s: ContextSession) => shownDurationSec(s.durationSec, s.cardioSec);
+    const durations = sessions.map(shownTime).filter((d): d is number => typeof d === "number" && d > 0);
     const avgDuration = average(durations);
     const topSets = topSetsByExercise(sessions);
     const prs = topSets.filter((t) => t.isPr);
@@ -219,11 +270,37 @@ export async function compressDataForCoach(options: CompressOptions): Promise<Co
     lines.push("[RECENT SESSIONS]");
     if (sessions.length === 0) lines.push("No completed workouts in this period.");
     for (const s of sessions.slice(-10)) {
+      // A gym session reads as before; a session with cardio drops a zero volume and adds its distance.
+      const cardio = hasCardio(s);
+      const volume = !cardio || s.volumeKg > 0 ? `, ${formatVolume(s.volumeKg, weightUnit)}` : "";
+      const distance = cardio && (s.distanceM ?? 0) > 0 ? `, ${formatKm(s.distanceM ?? 0)}` : "";
+      const time = shownTime(s);
       lines.push(
-        `${s.localDate} ${s.name}: ${s.exercises.length} exercises, ${formatVolume(s.volumeKg, weightUnit)}${
-          s.durationSec ? `, ${Math.round(s.durationSec / 60)} min` : ""
+        `${s.localDate} ${s.name}: ${s.exercises.length} exercises${volume}${distance}${
+          time ? `, ${Math.round(time / 60)} min` : ""
         }`
       );
+    }
+
+    // Cardio: totals per kind and per week, the week's load, and one line per session (totals only).
+    // Only when the period has cardio, so a gym-only account's data reads exactly as before.
+    const kinds = sessionKinds(sessions);
+    if (kinds.cardio + kinds.mixed > 0) {
+      const byKind = cardioByKind(sessions);
+      const loads = sessions.map((s) => s.load).filter((load): load is number => typeof load === "number");
+      const totalLoad = loads.reduce((sum, load) => sum + load, 0);
+      lines.push(
+        `[CARDIO: ${start} to ${today}, ${days} days]`,
+        `Sessions by kind: gym ${kinds.gym}, cardio ${kinds.cardio}, gym and cardio ${kinds.mixed}`,
+        ...(byKind.length ? byKind.map((totals) => cardioKindLine(totals, days)) : ["No cardio logged in this period."]),
+        loads.length
+          ? `Training load (minutes x effort): ${fmt(totalLoad)} over ${loads.length} of ${sessions.length} sessions (${fmt(totalLoad / (Math.max(1, days) / 7))} per week); sessions with no effort, heart rate or power have none`
+          : "Training load (minutes x effort): no session has an effort, heart rate or power"
+      );
+      const cardioLines = sessions.map(cardioSessionLine).filter((line): line is string => Boolean(line));
+      if (cardioLines.length > 0) {
+        lines.push("[RECENT CARDIO]", ...cardioLines.slice(-10));
+      }
     }
   }
 

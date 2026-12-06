@@ -21,6 +21,9 @@ export const PROFILE_LIMITS = {
   waterGoalMl: { min: 250, max: 10_000 },
   /** 0 turns the rest timer off. */
   restTimerSec: { min: 0, max: 900 },
+  /** Maximum heart rate (bpm) and functional threshold power (W), Settings > Heart rate and power. */
+  maxHr: { min: 100, max: 240 },
+  ftpW: { min: 50, max: 600 },
 } as const;
 
 export type ProfileLimitKey = keyof typeof PROFILE_LIMITS;
@@ -54,6 +57,10 @@ export function profileLimitRange(key: ProfileLimitKey, unit: WeightUnit = "kg")
       return `at most ${number(max)} kcal`;
     case "restTimerSec":
       return `at most ${max / 60} minutes`;
+    case "maxHr":
+      return `between ${min} and ${max} bpm`;
+    case "ftpW":
+      return `between ${min} and ${max} W`;
     default:
       return `at most ${number(max)} g`;
   }
@@ -72,6 +79,8 @@ const NAMES: Record<ProfileLimitKey, string> = {
   stepGoal: "The step goal",
   waterGoalMl: "The water goal",
   restTimerSec: "The rest timer",
+  maxHr: "Maximum heart rate",
+  ftpW: "FTP",
 };
 
 /** A message when `value` (metric) is outside the limits, else null. Empty values are fine. */

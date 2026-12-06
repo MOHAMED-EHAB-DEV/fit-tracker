@@ -12,6 +12,7 @@ import {
   Scale,
   TrendingUp,
   Activity,
+  Bike,
   Zap,
   HelpCircle,
   Trash2,
@@ -74,7 +75,7 @@ interface CommandDef {
 
 const COMMAND_DEFINITIONS: CommandDef[] = [
   { name: "/data meals", syntax: "/data meals [days]", description: "Meals, macro averages and calorie adherence", category: "data", icon: UtensilsCrossed, defaultDays: 30, dayOptions: [7, 14, 30, 60], samplePrompt: "Which days was my protein low?" },
-  { name: "/data workouts", syntax: "/data workouts [days]", description: "Workouts, sets per muscle group and PRs", category: "data", icon: Dumbbell, defaultDays: 14, dayOptions: [7, 14, 30], samplePrompt: "Review my training frequency and volume." },
+  { name: "/data workouts", syntax: "/data workouts [days]", description: "Workouts, sets per muscle group, PRs and cardio", category: "data", icon: Dumbbell, defaultDays: 14, dayOptions: [7, 14, 30], samplePrompt: "Review my training frequency and volume." },
   { name: "/data bodycomp", syntax: "/data bodycomp [days]", description: "Weigh-ins and weight trend", category: "data", icon: Scale, defaultDays: 60, dayOptions: [30, 60, 90], samplePrompt: "How fast am I losing weight?" },
   { name: "/data all", syntax: "/data all [days]", description: "Nutrition, training, weight, steps and water", category: "data", icon: Database, defaultDays: 30, dayOptions: [14, 30, 60], samplePrompt: "Give me a full review." },
   { name: "/summary", syntax: "/summary", description: "Today's calories, remaining macros, water and steps", category: "data", icon: Zap },
@@ -82,6 +83,7 @@ const COMMAND_DEFINITIONS: CommandDef[] = [
   { name: "/macros", syntax: "/macros [days]", description: "Protein distribution, meal timing and macro ratios", category: "analysis", icon: UtensilsCrossed, defaultDays: 14, dayOptions: [7, 14, 30] },
   { name: "/volume", syntax: "/volume [days]", description: "Weekly working sets per muscle vs hypertrophy landmarks", category: "analysis", icon: Dumbbell, defaultDays: 14, dayOptions: [7, 14, 30] },
   { name: "/prs", syntax: "/prs [days]", description: "Best sets and personal records", category: "analysis", icon: TrendingUp, defaultDays: 30, dayOptions: [14, 30, 60] },
+  { name: "/cardio", syntax: "/cardio [days]", description: "Cardio time, distance, effort and load", category: "analysis", icon: Bike, defaultDays: 14, dayOptions: [7, 14, 30] },
   { name: "/recalc", syntax: "/recalc", description: "Recalculate targets from your real 30-day weight change", category: "analysis", icon: SlidersHorizontal },
   { name: "/clear", syntax: "/clear", description: "Clear this conversation", category: "utility", icon: Trash2 },
   { name: "/help", syntax: "/help", description: "Show all commands", category: "utility", icon: HelpCircle },

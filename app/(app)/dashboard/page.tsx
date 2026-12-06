@@ -12,6 +12,7 @@ import { listEventsForDate } from "@/lib/planner/service";
 import { ensureWorkoutsMigrated } from "@/lib/workouts/migrate";
 import { listRoutines } from "@/lib/workouts/routines";
 import { getWeeklySchedule } from "@/lib/workouts/schedule";
+import { doneSessionKind, todayPlanState } from "@/lib/workouts/week-plan";
 import { getActiveSession, getWeekOverview, listTrainingDates } from "@/lib/workouts/sessions";
 
 import { HeaderActions } from "@/components/shared/HeaderSlot";
@@ -120,20 +121,32 @@ export default async function TodayPage() {
     extraActiveDates: trainingDates,
   });
 
-  // Training: today's plan, what was done, and the week at a glance.
+  // Training: today's plan (up to two sessions), what was done, and the week at a glance.
   const todayPlan = schedule.find((day) => day.dayOfWeek === weekdayOfDateString(today));
-  const plannedRoutine = todayPlan?.routineId
-    ? routineList.find((routine) => routine.id === todayPlan.routineId)
-    : undefined;
-  const todayRoutine =
-    todayPlan?.routineId && todayPlan.routineName
-      ? {
-          id: todayPlan.routineId,
-          name: plannedRoutine?.name ?? todayPlan.routineName,
-          exerciseCount: plannedRoutine?.exerciseCount ?? null,
-          setCount: plannedRoutine?.setCount ?? null,
-        }
-      : null;
+  const doneToday = weekOverview.sessions
+    .filter((item) => item.localDate === today && item.status === "completed")
+    .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
+  const plannedToday = (todayPlan?.routines ?? []).map((planned) => {
+    const routine = routineList.find((item) => item.id === planned.id);
+    return {
+      id: planned.id,
+      name: routine?.name ?? planned.name,
+      kind: planned.kind,
+      exerciseCount: routine?.exerciseCount ?? null,
+      setCount: routine?.setCount ?? null,
+    };
+  });
+  // The first planned session not done yet (by routine, else by kind), and the other one still to do.
+  const todayState = todayPlanState(
+    plannedToday,
+    doneToday.map((item) => ({ routineId: item.routineId, kind: doneSessionKind(item) }))
+  );
+  const todayRoutine = todayState.next;
+  const doneRoutineIds = new Set(doneToday.map((item) => item.routineId));
+  const plannedRoutineIds = [
+    ...plannedToday.filter((routine) => !doneRoutineIds.has(routine.id)),
+    ...plannedToday.filter((routine) => doneRoutineIds.has(routine.id)),
+  ].map((routine) => routine.id);
   const routines = routineList.map((routine) => ({
     id: routine.id,
     name: routine.name,
@@ -149,13 +162,10 @@ export default async function TodayPage() {
       name: formatDateString(date, { weekday: "long" }),
       isToday: date === today,
       trained: trainedDates.has(date),
-      routineName: plan?.routineName ?? null,
+      routineName: plan && plan.routines.length > 0 ? plan.routines.map((routine) => routine.name).join(" and ") : null,
       isRestDay: Boolean(plan?.isRestDay),
     };
   });
-  const doneToday = weekOverview.sessions
-    .filter((item) => item.localDate === today && item.status === "completed")
-    .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
 
   // Up next: today's planner events that are not done and have not ended yet.
   const parts = localParts(now, timezone);
@@ -193,11 +203,14 @@ export default async function TodayPage() {
       <div className="space-y-3">
         {/* One row while a workout is planned or in progress, so the workout keeps the only ink button. */}
         {guide && (
-          <GuideCard initial={guide} compact={Boolean(activeSession || (todayRoutine && doneToday.length === 0))} />
+          <GuideCard initial={guide} compact={Boolean(activeSession || todayRoutine)} />
         )}
         <WorkoutHero
           active={activeSession}
           todayRoutine={todayRoutine}
+          sessionPosition={todayState.position}
+          laterRoutineName={todayState.later?.name ?? null}
+          plannedRoutineIds={plannedRoutineIds}
           isRestDay={Boolean(todayPlan?.isRestDay)}
           doneToday={doneToday}
           week={week}

@@ -37,6 +37,18 @@ export interface AndroidBridgeInterface {
   openAppSettings?: () => void;
   /** Saves base64 file content through the system "Save as" dialog. */
   saveFile?: (base64: string, filename: string, mimeType: string) => boolean;
+  // Live recording with the phone's GPS. Each call answers with JSON NativeRideState (no positions);
+  // changes also arrive as NATIVE_RIDE_EVENT. Only getRideTrack returns positions.
+  /** JSON {"activity","owner"}. Without location access it asks first and answers "pending":"permission". */
+  startRide?: (json: string) => string;
+  pauseRide?: () => string;
+  resumeRide?: () => string;
+  finishRide?: () => string;
+  /** Deletes the recording: after it was saved, or when the rider discards it. */
+  discardRide?: () => string;
+  getRideState?: () => string;
+  /** JSON NativeRideTrackChunk: points of a finished recording, at most 2,000 a call. */
+  getRideTrack?: (fromIndex: number, maxPoints: number) => string;
 }
 
 declare global {
@@ -293,6 +305,185 @@ export function openNativeExactAlarmSettings(): void {
 
 export function openNativeAppSettings(): void {
   getAndroidBridge()?.openAppSettings?.();
+}
+
+// ---- live recording (docs/design/CYCLING.md, Phase 6) ------------------------
+
+/** Name of the DOM event the app dispatches when a recording changes (detail: NativeRideState). */
+export const NATIVE_RIDE_EVENT = "fit-tracker-ride-update";
+
+/**
+ * The bridge functions a recording needs. Record shows only when the app has
+ * all of them: the web deploys before a new app does, and an older app must
+ * never show a Record that does nothing.
+ */
+export const RIDE_BRIDGE_FUNCTIONS = [
+  "startRide",
+  "pauseRide",
+  "resumeRide",
+  "finishRide",
+  "discardRide",
+  "getRideState",
+  "getRideTrack",
+] as const;
+
+/** The activities the app records (the web app's activity keys). */
+export const NATIVE_RIDE_ACTIVITIES = ["ride_outdoor", "run", "walk"] as const;
+export type NativeRideActivity = (typeof NATIVE_RIDE_ACTIVITIES)[number];
+
+const RIDE_STATUSES = ["idle", "recording", "paused", "finished", "interrupted"] as const;
+export type NativeRideStatus = (typeof RIDE_STATUSES)[number];
+const RIDE_GPS = ["idle", "off", "searching", "ok"] as const;
+const RIDE_PERMISSIONS = ["granted", "ask", "blocked"] as const;
+/** "nogps": the phone has no GPS receiver. */
+const RIDE_ERRORS = ["invalid", "busy", "permission", "failed", "nogps"] as const;
+
+/** A recording as the app reports it. Never a position. */
+export interface NativeRideState {
+  /** "interrupted": Android closed the app while it recorded; it can be resumed, finished or discarded. */
+  state: NativeRideStatus;
+  /** 24 hex digits; the page saves the recording with it as the request id. */
+  id: string | null;
+  activity: NativeRideActivity | null;
+  /** The id of the user who started it: it is only ever saved to that account. */
+  owner: string | null;
+  startedAt: number | null;
+  endedAt: number | null;
+  distanceM: number;
+  movingSec: number;
+  points: number;
+  autoPaused: boolean;
+  /** While recording: "off" (location is turned off), "searching" or "ok". "idle" otherwise. */
+  gps: (typeof RIDE_GPS)[number];
+  /** Paused or interrupted, and still inside the 12-hour limit. */
+  canResume: boolean;
+  /** Precise location: "blocked" means only the app settings can allow it now. */
+  permission: (typeof RIDE_PERMISSIONS)[number];
+  error?: (typeof RIDE_ERRORS)[number];
+  /** The app is asking Android for location; the answer arrives as an event. */
+  pending?: "permission";
+}
+
+/** One recorded point: degrees, metres, and whether nothing is counted from the point before. */
+export interface NativeRidePoint {
+  t: number;
+  lat: number;
+  lon: number;
+  altM: number | null;
+  newSegment: boolean;
+}
+
+export interface NativeRideTrack {
+  id: string;
+  /** The phone trusts the altitudes (enough of them, accurate enough). */
+  elevation: boolean;
+  points: NativeRidePoint[];
+}
+
+const RIDE_TRACK_CHUNK = 2000;
+const RIDE_ID_RE = /^[a-f0-9]{24}$/;
+
+const oneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
+  typeof value === "string" && (values as readonly string[]).includes(value);
+const finiteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const numberOrNull = (value: unknown): number | null => (finiteNumber(value) ? value : null);
+
+/** True inside an app whose bridge can record (all seven functions, on the app's own page). */
+export function hasRideRecording(): boolean {
+  if (!isAndroidNativeApp()) return false;
+  const bridge = getAndroidBridge();
+  return Boolean(bridge) && RIDE_BRIDGE_FUNCTIONS.every((name) => typeof bridge?.[name] === "function");
+}
+
+/** A state from the app (a JSON string, or the event's detail), checked field by field; null when it is not one. */
+export function parseNativeRideState(raw: unknown): NativeRideState | null {
+  const value = typeof raw === "string" ? parseJson<Record<string, unknown>>(raw) : raw;
+  if (!value || typeof value !== "object") return null;
+  const data = value as Record<string, unknown>;
+  if (!oneOf(RIDE_STATUSES, data.state)) return null;
+  const id = typeof data.id === "string" && RIDE_ID_RE.test(data.id) ? data.id : null;
+  if (data.state !== "idle" && id === null) return null;
+  return {
+    state: data.state,
+    id,
+    activity: oneOf(NATIVE_RIDE_ACTIVITIES, data.activity) ? data.activity : null,
+    owner: typeof data.owner === "string" && RIDE_ID_RE.test(data.owner) ? data.owner : null,
+    startedAt: numberOrNull(data.startedAt),
+    endedAt: numberOrNull(data.endedAt),
+    distanceM: finiteNumber(data.distanceM) && data.distanceM > 0 ? data.distanceM : 0,
+    movingSec: finiteNumber(data.movingSec) && data.movingSec > 0 ? data.movingSec : 0,
+    points: finiteNumber(data.points) && data.points > 0 ? data.points : 0,
+    autoPaused: data.autoPaused === true,
+    gps: oneOf(RIDE_GPS, data.gps) ? data.gps : "idle",
+    canResume: data.canResume === true,
+    permission: oneOf(RIDE_PERMISSIONS, data.permission) ? data.permission : "ask",
+    ...(oneOf(RIDE_ERRORS, data.error) ? { error: data.error } : {}),
+    ...(data.pending === "permission" ? { pending: "permission" as const } : {}),
+  };
+}
+
+function callRide(call: (bridge: AndroidBridgeInterface) => string | undefined): NativeRideState | null {
+  const bridge = getAndroidBridge();
+  if (!bridge || !hasRideRecording()) return null;
+  try {
+    return parseNativeRideState(call(bridge));
+  } catch (err) {
+    console.warn("The app's recording did not answer:", err);
+    return null;
+  }
+}
+
+export const getNativeRideState = () => callRide((bridge) => bridge.getRideState?.());
+export const startNativeRide = (activity: NativeRideActivity, owner: string) =>
+  callRide((bridge) => bridge.startRide?.(JSON.stringify({ activity, owner })));
+export const pauseNativeRide = () => callRide((bridge) => bridge.pauseRide?.());
+export const resumeNativeRide = () => callRide((bridge) => bridge.resumeRide?.());
+export const finishNativeRide = () => callRide((bridge) => bridge.finishRide?.());
+export const discardNativeRide = () => callRide((bridge) => bridge.discardRide?.());
+
+function ridePointOf(raw: unknown): NativeRidePoint | null {
+  if (!Array.isArray(raw) || raw.length !== 5) return null;
+  const [t, lat, lon, altM, newSegment] = raw as unknown[];
+  if (!finiteNumber(t) || !finiteNumber(lat) || !finiteNumber(lon)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { t, lat, lon, altM: numberOrNull(altM), newSegment: newSegment === 1 };
+}
+
+/**
+ * Reads a finished recording's points from the app, 2,000 at a time. Null on
+ * the web, while the recording still runs, or when it changed while read.
+ */
+export function readNativeRideTrack(): NativeRideTrack | null {
+  const bridge = getAndroidBridge();
+  if (!bridge?.getRideTrack || !hasRideRecording()) return null;
+  const points: NativeRidePoint[] = [];
+  let id: string | null = null;
+  let elevation = false;
+  let from = 0;
+  try {
+    // 12 hours at a point a second is 22 chunks.
+    for (let guard = 0; guard < 100; guard++) {
+      const chunk = parseJson<{ id?: unknown; elevation?: unknown; next?: unknown; points?: unknown }>(
+        bridge.getRideTrack(from, RIDE_TRACK_CHUNK)
+      );
+      if (!chunk || typeof chunk.id !== "string" || !RIDE_ID_RE.test(chunk.id)) return null;
+      if (id !== null && chunk.id !== id) return null;
+      id = chunk.id;
+      elevation = chunk.elevation === true;
+      if (Array.isArray(chunk.points)) {
+        for (const raw of chunk.points) {
+          const point = ridePointOf(raw);
+          if (point) points.push(point);
+        }
+      }
+      if (chunk.next === null || chunk.next === undefined) return { id, elevation, points };
+      if (!finiteNumber(chunk.next) || chunk.next <= from) return null;
+      from = chunk.next;
+    }
+  } catch (err) {
+    console.warn("The recording could not be read from the app:", err);
+  }
+  return null;
 }
 
 /** Largest file the app accepts over the bridge (bytes). */

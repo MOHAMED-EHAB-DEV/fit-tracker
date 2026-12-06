@@ -4,6 +4,7 @@ import { requirePageSession } from "@/lib/auth/session";
 import { HttpError } from "@/lib/api/errors";
 import { objectId } from "@/lib/validation/common";
 import { findSessionIdByLegacyId, getActiveSession, getSession } from "@/lib/workouts/sessions";
+import { getTrackForSession } from "@/lib/tracks/store";
 import { SessionDetail } from "@/components/workout/SessionDetail";
 import type { SessionDTO } from "@/lib/workouts/types";
 
@@ -29,5 +30,7 @@ export default async function WorkoutDetailPage({ params }: { params: Promise<{ 
   if (workout.status === "in_progress") redirect(`/workouts/session/${workout.id}`);
 
   const active = await getActiveSession(session.userId);
-  return <SessionDetail session={workout} active={active ? { id: active.id, name: active.name } : null} />;
+  // The route is read here, on the server, for the workout's owner only; no API returns it.
+  const track = workout.trackId ? await getTrackForSession(session.userId, workout.id) : null;
+  return <SessionDetail session={workout} active={active ? { id: active.id, name: active.name } : null} track={track} />;
 }

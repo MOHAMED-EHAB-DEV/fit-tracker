@@ -154,6 +154,7 @@ export interface RecentPrSet {
   weightKg: number | null;
   reps: number | null;
   durationSec: number | null;
+  distanceM: number | null;
 }
 
 /** Sets that were PRs in the user's most recent sessions (dashboard widget). */
@@ -185,6 +186,7 @@ export async function listRecentPrSets(userId: string, limit: number = 5): Promi
           weightKg: set.weightKg ?? null,
           reps: set.reps ?? null,
           durationSec: set.durationSec ?? null,
+          distanceM: set.distanceM ?? null,
         });
         if (result.length >= limit) return result;
       }

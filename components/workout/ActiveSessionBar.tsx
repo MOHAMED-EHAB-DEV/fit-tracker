@@ -5,6 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronUp } from "lucide-react";
 import { ClientOnly } from "@/components/shared/ClientOnly";
+import { RideBar } from "@/components/workout/ride/RideBar";
+import { isOwnRide, useNativeRide } from "@/components/workout/ride/ride-store";
+import { useUser } from "@/context/UserContext";
 import { api } from "@/lib/client/api";
 import { formatDuration } from "@/lib/workouts/calc";
 import { isFocusModePath } from "@/constants/navigation";
@@ -36,7 +39,8 @@ function restSecondsLeft(sessionId: string, now: number): number | null {
 /**
  * The minimised workout: a glass bar docked above the tab bar on every screen
  * except the workout itself ("Upper body A · 24:10 · 5 / 18 sets", the rest
- * countdown, expand), so a running workout is always one tap away.
+ * countdown, expand), so a running workout is always one tap away. With no
+ * workout open, the phone's GPS recording takes the same place (RideBar).
  */
 export function ActiveSessionBar({ initial }: { initial: SessionSummaryDTO | null }) {
   const pathname = usePathname();
@@ -53,6 +57,12 @@ export function ActiveSessionBar({ initial }: { initial: SessionSummaryDTO | nul
 
   const isVisible = Boolean(active) && !isFocusModePath(pathname);
   const showClock = Boolean(active) && !active?.isPastLog;
+  // The Android app's recording (Phase 6), only when no workout is open; never on the Record screen itself.
+  const ride = useNativeRide();
+  const { user } = useUser();
+  const ownRide = isOwnRide(ride, user?._id ? String(user._id) : null) ? ride : null;
+  const isRideVisible = !active && ownRide !== null && !isFocusModePath(pathname) && pathname !== "/workouts/gps";
+  const isBarVisible = isVisible || isRideVisible;
 
   // The answer can change on any screen (started, finished, discarded, or
   // changed on another device), so it is re-read on navigation and on return.
@@ -92,13 +102,14 @@ export function ActiveSessionBar({ initial }: { initial: SessionSummaryDTO | nul
   // Tell the layout how much room the bar takes, so it never covers content.
   useEffect(() => {
     const root = document.documentElement;
-    if (isVisible) root.style.setProperty("--session-bar-height", BAR_HEIGHT);
+    if (isBarVisible) root.style.setProperty("--session-bar-height", BAR_HEIGHT);
     else root.style.removeProperty("--session-bar-height");
     return () => {
       root.style.removeProperty("--session-bar-height");
     };
-  }, [isVisible]);
+  }, [isBarVisible]);
 
+  if (isRideVisible && ownRide) return <RideBar ride={ownRide} />;
   if (!active || !isVisible) return null;
 
   const elapsedSec = Math.max(0, Math.floor((now - new Date(active.startedAt).getTime()) / 1000));

@@ -8,6 +8,7 @@ import {
   type MuscleGroup,
   type TrackingType,
 } from "@/lib/workouts/taxonomy";
+import { ACTIVITY_KEYS, type ActivityKey } from "@/lib/workouts/activities";
 
 export interface IExerciseCatalog extends Document {
   name: string;
@@ -26,6 +27,11 @@ export interface IExerciseCatalog extends Document {
   instructions?: string[];
   images?: string[];
   metValue: number;
+  /**
+   * Optional: the built-in cardio activity this global entry stands for
+   * (lib/workouts/cardio-catalog.ts). Absent on every other entry.
+   */
+  activity?: ActivityKey | null;
   isCustom: boolean;
   createdBy: mongoose.Types.ObjectId | null;
   /** Soft delete: archived exercises stay readable in history but cannot be added. */
@@ -52,6 +58,8 @@ const ExerciseCatalogSchema = new Schema<IExerciseCatalog>(
     instructions: [{ type: String }],
     images: [{ type: String }],
     metValue: { type: Number, default: 5.0, min: 1, max: 20 },
+    // No default: only the built-in activity entries carry a key.
+    activity: { type: String, enum: ACTIVITY_KEYS },
     isCustom: { type: Boolean, default: false },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     archivedAt: { type: Date, default: null },
@@ -72,6 +80,10 @@ ExerciseCatalogSchema.index({ category: 1 });
 ExerciseCatalogSchema.index({ name: "text" });
 ExerciseCatalogSchema.index({ isCustom: 1, createdBy: 1 });
 ExerciseCatalogSchema.index({ normalizedName: 1 });
+// One entry per built-in activity (lib/workouts/cardio-catalog.ts): unique, so two first runs on two
+// servers cannot both mark or create one. Only entries with a key are in the index; queries that
+// should use it repeat the `$type: "string"` condition.
+ExerciseCatalogSchema.index({ activity: 1 }, { unique: true, partialFilterExpression: { activity: { $type: "string" } } });
 
 const ExerciseCatalog: Model<IExerciseCatalog> =
   mongoose.models.ExerciseCatalog ||

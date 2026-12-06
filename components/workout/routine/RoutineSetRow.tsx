@@ -9,7 +9,7 @@ import type { RoutineSetDTO } from "@/lib/workouts/types";
 import { cn } from "@/lib/utils";
 
 /** The value columns of a routine (target) ledger. */
-export type TargetColumn = "weight" | "reps" | "duration";
+export type TargetColumn = "weight" | "reps" | "duration" | "distance" | "zone";
 
 export function targetColumns(trackingType: TrackingType, hasAddedWeight: boolean): TargetColumn[] {
   switch (trackingType) {
@@ -17,6 +17,8 @@ export function targetColumns(trackingType: TrackingType, hasAddedWeight: boolea
       return ["weight", "reps"];
     case "bodyweight_reps":
       return hasAddedWeight ? ["weight", "reps"] : ["reps"];
+    case "cardio":
+      return ["duration", "distance", "zone"];
     default:
       return ["duration"];
   }
@@ -24,6 +26,7 @@ export function targetColumns(trackingType: TrackingType, hasAddedWeight: boolea
 
 /** Static grid templates (so Tailwind generates them): Set · values. */
 export function targetGrid(columns: TargetColumn[]): string {
+  if (columns.length === 3) return "grid-cols-[36px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]";
   return columns.length === 2 ? "grid-cols-[36px_minmax(0,1fr)_minmax(0,1.5fr)]" : "grid-cols-[36px_minmax(0,1fr)]";
 }
 
@@ -35,6 +38,10 @@ export function targetHeader(column: TargetColumn, unit: WeightUnit, trackingTyp
       return "Reps (from – to)";
     case "duration":
       return trackingType === "cardio" ? "Time (min)" : "Time (sec)";
+    case "distance":
+      return "Km";
+    case "zone":
+      return "Zone";
   }
 }
 
@@ -71,7 +78,7 @@ export function RoutineSetRow({ setKey, set, ordinal, exerciseName, trackingType
   const isCardio = trackingType === "cardio";
 
   const box = (
-    field: "weight" | "repMin" | "repMax" | "duration",
+    field: "weight" | "repMin" | "repMax" | "duration" | "distance" | "zone",
     label: string,
     value: number | null,
     decimals: number,
@@ -103,7 +110,8 @@ export function RoutineSetRow({ setKey, set, ordinal, exerciseName, trackingType
         type={set.type}
         ordinal={ordinal}
         rpe={set.targetRpe}
-        rpeLabel="Target effort (RPE, optional)"
+        rpeLabel={isCardio ? "Target effort (1–10, optional)" : "Target effort (RPE, optional)"}
+        effortScale={isCardio ? "cardio" : "strength"}
         addedWeight={trackingType === "bodyweight_reps" ? { valueKg: set.targetWeightKg, unit } : null}
         onChange={(patch) =>
           onChange({
@@ -126,6 +134,29 @@ export function RoutineSetRow({ setKey, set, ordinal, exerciseName, trackingType
                 2,
                 unit === "lbs" ? 4400 : 2000,
                 (value) => onChange({ targetWeightKg: value == null ? null : toKg(value, unit) })
+              )}
+            </React.Fragment>
+          );
+        }
+        if (column === "distance") {
+          return (
+            <React.Fragment key={column}>
+              {box(
+                "distance",
+                "target distance in kilometres (optional)",
+                set.targetDistanceM == null ? null : Math.round(set.targetDistanceM / 10) / 100,
+                2,
+                1000,
+                (value) => onChange({ targetDistanceM: value == null || value <= 0 ? null : Math.round(value * 1000) })
+              )}
+            </React.Fragment>
+          );
+        }
+        if (column === "zone") {
+          return (
+            <React.Fragment key={column}>
+              {box("zone", "target zone, 1 to 5 (optional)", set.targetZone ?? null, 0, 5, (value) =>
+                onChange({ targetZone: value == null || value < 1 ? null : Math.min(5, Math.round(value)) })
               )}
             </React.Fragment>
           );
@@ -161,7 +192,9 @@ export function RoutineSetRow({ setKey, set, ordinal, exerciseName, trackingType
       })}
 
       {set.targetRpe != null && (
-        <p className="col-[2/-1] -mt-0.5 pb-1 font-mono text-xs tabular-nums text-ink-3">Target RPE {set.targetRpe}</p>
+        <p className="col-[2/-1] -mt-0.5 pb-1 font-mono text-xs tabular-nums text-ink-3">
+          {isCardio ? "Target effort" : "Target RPE"} {set.targetRpe}
+        </p>
       )}
     </div>
   );

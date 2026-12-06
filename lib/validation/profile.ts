@@ -28,6 +28,9 @@ export const fitnessProfilePatch = z
     targetCarbsG: limitedInt("targetCarbsG").nullable().optional(),
     targetFatG: limitedInt("targetFatG").nullable().optional(),
     targetFiberG: limitedInt("targetFiberG").nullable().optional(),
+    // Heart rate and power. null = "not set" (heart rate is then estimated from age).
+    maxHr: limitedInt("maxHr").nullable().optional(),
+    ftpW: limitedInt("ftpW").nullable().optional(),
   })
   .strict();
 

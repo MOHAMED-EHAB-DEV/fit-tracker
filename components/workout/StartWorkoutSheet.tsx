@@ -23,8 +23,8 @@ export interface StartWorkoutSheetProps {
   isOpen: boolean;
   onClose: () => void;
   routines: PickerRoutine[];
-  /** The routine the week plan has for today, shown first and marked. */
-  plannedRoutineId: string | null;
+  /** The routines the week plan has for today (up to two, the next one first), shown first and marked. */
+  plannedRoutineIds: string[];
   /** Today in the user's zone ("YYYY-MM-DD"), for "Last done". */
   today: string;
   /** From `useStartWorkout` in the same component (render its `dialog` there too). */
@@ -44,17 +44,17 @@ const ROW =
  * never changed: this only starts a workout. A workout that is already open is
  * handled by `useStartWorkout` (resume it or discard it).
  */
-export function StartWorkoutSheet({ isOpen, onClose, routines, plannedRoutineId, today, starter }: StartWorkoutSheetProps) {
+export function StartWorkoutSheet({ isOpen, onClose, routines, plannedRoutineIds, today, starter }: StartWorkoutSheetProps) {
   const { timezone } = useUser();
   const [picked, setPicked] = useState<string | null>(null);
 
-  // The planned routine first, the rest in the order of My routines.
-  const ordered = plannedRoutineId
-    ? [
-        ...routines.filter((routine) => routine.id === plannedRoutineId),
-        ...routines.filter((routine) => routine.id !== plannedRoutineId),
-      ]
-    : routines;
+  // The planned routines first (the next one first), the rest in the order of My routines.
+  const ordered = [
+    ...plannedRoutineIds
+      .map((id) => routines.find((routine) => routine.id === id))
+      .filter((routine): routine is PickerRoutine => Boolean(routine)),
+    ...routines.filter((routine) => !plannedRoutineIds.includes(routine.id)),
+  ];
 
   const choose = async (input: StartInput, key: string) => {
     setPicked(key);
@@ -83,7 +83,7 @@ export function StartWorkoutSheet({ isOpen, onClose, routines, plannedRoutineId,
         <ul aria-label="Routines" className="divide-y divide-line overflow-hidden rounded-control border border-line">
           {ordered.map((routine) => {
             const key = `pick:${routine.id}`;
-            const isPlanned = routine.id === plannedRoutineId;
+            const isPlanned = plannedRoutineIds.includes(routine.id);
             const lastDone = relativeInstantLabel(routine.lastPerformedAt, today, timezone);
             const detail = (
               <span className={cn(META, "mt-0.5 block truncate")}>

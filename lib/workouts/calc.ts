@@ -4,6 +4,7 @@
  */
 import type { SetType, TrackingType } from "@/lib/workouts/taxonomy";
 import type { PrKind } from "@/lib/workouts/types";
+import { MAX_MET, catalogMet, continuousSetMet, continuousSetSeconds } from "@/lib/workouts/energy";
 
 export interface CalcSet {
   type: SetType;
@@ -12,13 +13,26 @@ export interface CalcSet {
   durationSec: number | null;
   distanceM: number | null;
   rpe?: number | null;
+  /** Average power of a continuous set, in watts. */
+  avgPowerW?: number | null;
   done: boolean;
 }
 
 export interface CalcExercise {
   trackingType: TrackingType;
   metValue?: number | null;
+  /** Built-in cardio activity key (lib/workouts/activities.ts), when the exercise is one. */
+  activity?: string | null;
   sets: CalcSet[];
+}
+
+/**
+ * Cardio: work credited by its own time, not by the set count. Timed holds
+ * (planks, stretches) stay in the gym formula, so a gym workout gets exactly
+ * the calories it got before cardio had its own branch.
+ */
+export function isContinuous(trackingType: TrackingType): boolean {
+  return trackingType === "cardio";
 }
 
 /** True when a set is ticked AND carries the values its exercise type needs. */
@@ -81,55 +95,122 @@ export function estimateOneRepMaxKg(weightKg: number | null, reps: number | null
   return Math.round(weightKg * (1 + reps / 30) * 10) / 10;
 }
 
-const DEFAULT_MET = 5;
 const SECONDS_PER_SET_ESTIMATE = 150; // work + rest when no duration is known
 const MAX_SECONDS_PER_SET = 360;
 const MAX_SESSION_SECONDS = 3 * 60 * 60;
+/** Continuous work credited per session at most (a whole-day ride, not a recording left running). */
+export const MAX_CONTINUOUS_SECONDS = 12 * 60 * 60;
+/** The resting part taken off a power-based figure: 1 kcal per kg per hour (1 MET). */
+const RESTING_KCAL_PER_KG_HOUR = 1;
+
+/**
+ * Active kcal of one cardio set credited `seconds` (above resting
+ * metabolism). With an average power: mechanical work in kJ is about the kcal
+ * burned (watts x seconds / 1000), minus the resting part, and never more
+ * than MET 20 would give (the catalog's own ceiling), so a typed 2,000 W for
+ * 200 W cannot add thousands of kcal. Otherwise (MET - 1) x body weight x
+ * hours, the MET chosen by lib/workouts/energy.ts.
+ */
+export function continuousSetCalories(
+  set: CalcSet,
+  exercise: CalcExercise,
+  seconds: number,
+  bodyWeightKg: number,
+  sessionEffort?: number | null
+): number {
+  if (seconds <= 0) return 0;
+  const hours = seconds / 3600;
+  const watts = set.avgPowerW ?? 0;
+  if (watts > 0) {
+    const fromPower = (watts * seconds) / 1000 - RESTING_KCAL_PER_KG_HOUR * bodyWeightKg * hours;
+    return Math.max(0, Math.min(fromPower, (MAX_MET - 1) * bodyWeightKg * hours));
+  }
+  // The MET follows the set's own speed, so it is read from its own time, not the credited (capped) one.
+  const ownSeconds = continuousSetSeconds(set, exercise);
+  const met = continuousSetMet(set, exercise, ownSeconds, sessionEffort);
+  return Math.max(0, (met - 1) * bodyWeightKg * hours);
+}
 
 /**
  * Active calories for a session (above resting metabolism, so it can be added
  * to BMR without double counting).
  *
- * kcal = (MET - 1) x body weight (kg) x hours. Strength work is mostly rest
- * between sets, so the exercise MET is scaled down to a whole-session value;
- * cardio and timed holds use their MET directly.
+ * kcal = (MET - 1) x body weight (kg) x hours.
+ *  - Cardio sets are credited by their own time (or their distance at the
+ *    activity's typical speed), at most 12 hours a session; see
+ *    continuousSetCalories.
+ *  - Strength work is mostly rest between sets, so the exercise MET is scaled
+ *    down to a whole-session value (timed holds keep theirs) and credited over
+ *    the session time that is left after the cardio sets. A session with no
+ *    cardio set gets exactly what this function gave before cardio had its
+ *    own branch (tests/workouts.calories.test.ts keeps that promise).
+ *
+ * `effort` is the session's effort (1-10): a ride's set without one of its own uses it.
  */
 export function estimateSessionCalories(input: {
   exercises: CalcExercise[];
   durationSec: number | null | undefined;
   bodyWeightKg: number | null | undefined;
+  effort?: number | null;
 }): number {
+  const bodyWeightKg = input.bodyWeightKg && input.bodyWeightKg > 0 ? input.bodyWeightKg : 70;
+
+  // Cardio, by its own time.
+  let continuousSeconds = 0;
+  let continuousKcal = 0;
+  for (const exercise of input.exercises) {
+    if (!isContinuous(exercise.trackingType)) continue;
+    for (const set of exercise.sets) {
+      if (!isSetLogged(set, exercise.trackingType)) continue;
+      const seconds = Math.min(continuousSetSeconds(set, exercise), MAX_CONTINUOUS_SECONDS - continuousSeconds);
+      if (seconds <= 0) continue;
+      continuousSeconds += seconds;
+      continuousKcal += continuousSetCalories(set, exercise, seconds, bodyWeightKg, input.effort);
+    }
+  }
+
+  // Strength work and timed holds: the earlier formula, unchanged, over the time that is left.
   let loggedSets = 0;
   let metWeighted = 0;
-
   for (const exercise of input.exercises) {
-    const rawMet = Number(exercise.metValue);
-    const met = Number.isFinite(rawMet) && rawMet >= 1 && rawMet <= 20 ? rawMet : DEFAULT_MET;
-    const continuous = exercise.trackingType === "cardio" || exercise.trackingType === "duration";
-    const sessionMet = continuous ? met : 1.5 + (met - 1.5) * 0.6;
+    if (isContinuous(exercise.trackingType)) continue;
+    const met = catalogMet(exercise.metValue);
+    const sessionMet = exercise.trackingType === "duration" ? met : 1.5 + (met - 1.5) * 0.6;
     for (const set of exercise.sets) {
       if (!isSetLogged(set, exercise.trackingType)) continue;
       loggedSets += 1;
       metWeighted += sessionMet;
     }
   }
-  if (loggedSets === 0) return 0;
 
-  const averageMet = Math.min(10, Math.max(2, metWeighted / loggedSets));
-  const estimatedSeconds = loggedSets * SECONDS_PER_SET_ESTIMATE;
-  const measured = input.durationSec && input.durationSec >= 60 ? input.durationSec : estimatedSeconds;
-  // A session left open for hours must not earn hours of calories.
-  const seconds = Math.min(measured, loggedSets * MAX_SECONDS_PER_SET + 600, MAX_SESSION_SECONDS);
+  let strengthKcal = 0;
+  if (loggedSets > 0) {
+    const sessionLeft = input.durationSec ? Math.max(0, input.durationSec - continuousSeconds) : input.durationSec;
+    const averageMet = Math.min(10, Math.max(2, metWeighted / loggedSets));
+    const estimatedSeconds = loggedSets * SECONDS_PER_SET_ESTIMATE;
+    const measured = sessionLeft && sessionLeft >= 60 ? sessionLeft : estimatedSeconds;
+    // A session left open for hours must not earn hours of calories.
+    const seconds = Math.min(measured, loggedSets * MAX_SECONDS_PER_SET + 600, MAX_SESSION_SECONDS);
+    strengthKcal = (averageMet - 1) * bodyWeightKg * (seconds / 3600);
+  }
 
-  const bodyWeightKg = input.bodyWeightKg && input.bodyWeightKg > 0 ? input.bodyWeightKg : 70;
-  return Math.max(0, Math.round((averageMet - 1) * bodyWeightKg * (seconds / 3600)));
+  if (continuousSeconds === 0 && loggedSets === 0) return 0;
+  return Math.max(0, Math.round(strengthKcal + continuousKcal));
 }
 
-/** Seconds a session should be credited with when its real duration is unknown or implausible. */
-export function plausibleDurationSec(durationSec: number | null | undefined, loggedSets: number): number {
+/**
+ * Seconds a session should be credited with when its real duration is unknown
+ * or implausible. `maxSec` is 6 hours, longer only for a session with more
+ * than 5 hours of cardio in it (lib/workouts/sessions.ts).
+ */
+export function plausibleDurationSec(
+  durationSec: number | null | undefined,
+  loggedSets: number,
+  maxSec: number = 6 * 60 * 60
+): number {
   const estimated = Math.max(60, loggedSets * SECONDS_PER_SET_ESTIMATE);
   if (!durationSec || durationSec < 60) return estimated;
-  return Math.min(durationSec, 6 * 60 * 60);
+  return Math.min(durationSec, maxSec);
 }
 
 // ---------------------------------------------------------------------------

@@ -23,7 +23,7 @@ export function matchDataType(word: string): CoachDataType | null {
   const lower = word.toLowerCase();
   if (!lower) return null;
   if (/^(meals?|nutrition|diet|food|macros)$/.test(lower)) return "meals";
-  if (/^(workouts?|training|gym|lifts?|lifting)$/.test(lower)) return "workouts";
+  if (/^(workouts?|training|gym|lifts?|lifting|cardio|endurance|rides?|riding|cycling|runs?|running)$/.test(lower)) return "workouts";
   if (/^(bodycomp|body|comp|weight|physique)$/.test(lower)) return "bodycomp";
   if (/^(progress|trends?)$/.test(lower)) return "progress";
   if (/^(today|live|now)$/.test(lower)) return "today";
@@ -71,6 +71,18 @@ const SHORTCUTS: Record<string, Shortcut> = {
   workouts: { dataType: "workouts", prompt: (d) => `Analyze my last ${d} days of workouts, muscle group volume and intensity.` },
   training: { dataType: "workouts", prompt: (d) => `Analyze my last ${d} days of workouts, muscle group volume and intensity.` },
   gym: { dataType: "workouts", prompt: (d) => `Analyze my last ${d} days of workouts, muscle group volume and intensity.` },
+  cardio: {
+    dataType: "workouts",
+    name: "/cardio",
+    focus: "endurance",
+    prompt: (d) => `Analyze my last ${d} days of cardio: time, distance, speed, effort, heart rate and load, and how it fits with my gym training.`,
+  },
+  endurance: {
+    dataType: "workouts",
+    name: "/cardio",
+    focus: "endurance",
+    prompt: (d) => `Analyze my last ${d} days of cardio: time, distance, speed, effort, heart rate and load, and how it fits with my gym training.`,
+  },
   bodycomp: { dataType: "bodycomp", prompt: (d) => `Evaluate my weight trend and check-ins over the last ${d} days.` },
   weight: { dataType: "bodycomp", prompt: (d) => `Evaluate my weight trend and check-ins over the last ${d} days.` },
   physique: { dataType: "bodycomp", prompt: (d) => `Evaluate my weight trend and check-ins over the last ${d} days.` },

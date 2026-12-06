@@ -8,7 +8,7 @@ import User from "@/lib/db/models/User";
 import { badRequest, notFound } from "@/lib/api/errors";
 import { loadExerciseSnapshots, type ExerciseSnapshot } from "@/lib/workouts/exercises";
 import { toRoutineDTO, toRoutineSummaryDTO } from "@/lib/workouts/mappers";
-import { findTemplate } from "@/lib/workouts/templates";
+import { findTemplate, type TemplateExercise } from "@/lib/workouts/templates";
 import { isSetLogged } from "@/lib/workouts/calc";
 import type { RoutineDTO, RoutineSummaryDTO } from "@/lib/workouts/types";
 import type { RoutineExerciseInput } from "@/lib/validation/workouts";
@@ -35,6 +35,7 @@ function buildExercises(
       restSec: input.restSec ?? null,
       notes: input.notes || "",
       supersetGroup: input.supersetGroup ?? null,
+      ...(snapshot.activity ? { activity: snapshot.activity } : {}),
       sets: input.sets.map((set) => {
         const repMin = set.repMin ?? set.repMax ?? null;
         const repMax = set.repMax ?? set.repMin ?? null;
@@ -45,6 +46,9 @@ function buildExercises(
           targetWeightKg: set.targetWeightKg ?? null,
           targetDurationSec: set.targetDurationSec ?? null,
           targetRpe: set.targetRpe ?? null,
+          // Cardio targets are stored only when set, so gym sets are stored as before.
+          ...(set.targetZone != null ? { targetZone: set.targetZone } : {}),
+          ...(set.targetDistanceM != null ? { targetDistanceM: set.targetDistanceM } : {}),
         };
       }),
     };
@@ -64,12 +68,17 @@ export async function getRoutine(userId: string, routineId: string): Promise<Rou
   return toRoutineDTO(routine as IRoutine);
 }
 
-/** Exercises of a built-in template, resolved against the catalog by name. */
-async function exercisesFromTemplate(userId: string, templateId: string, unit: WeightUnit) {
-  const template = findTemplate(templateId);
-  if (!template) throw notFound("Template not found");
-
-  const candidateNames = template.exercises.flatMap((exercise) => exercise.names);
+/**
+ * Template exercises (a built-in template's, or a Coach gym block's) resolved
+ * against the catalog by name: the first name found wins; an exercise with
+ * none found is skipped and named in `skipped`.
+ */
+export async function templateExerciseInputs(
+  exercises: readonly TemplateExercise[],
+  unit: WeightUnit
+): Promise<{ inputs: RoutineExerciseInput[]; skipped: string[] }> {
+  await getDb();
+  const candidateNames = exercises.flatMap((exercise) => exercise.names);
   const docs = await ExerciseCatalog.find({
     name: { $in: candidateNames },
     isCustom: { $ne: true },
@@ -81,7 +90,7 @@ async function exercisesFromTemplate(userId: string, templateId: string, unit: W
 
   const inputs: RoutineExerciseInput[] = [];
   const skipped: string[] = [];
-  for (const exercise of template.exercises) {
+  for (const exercise of exercises) {
     const match = exercise.names.map((name) => idByName.get(name.toLowerCase())).find(Boolean);
     if (!match) {
       skipped.push(exercise.names[0]);
@@ -103,6 +112,14 @@ async function exercisesFromTemplate(userId: string, templateId: string, unit: W
       })),
     });
   }
+  return { inputs, skipped };
+}
+
+/** Exercises of a built-in template, resolved against the catalog by name. */
+async function exercisesFromTemplate(userId: string, templateId: string, unit: WeightUnit) {
+  const template = findTemplate(templateId);
+  if (!template) throw notFound("Template not found");
+  const { inputs, skipped } = await templateExerciseInputs(template.exercises, unit);
   if (inputs.length === 0) throw badRequest("None of this template's exercises are in the exercise list");
   return { inputs, skipped, template };
 }
@@ -127,6 +144,8 @@ async function exercisesFromSession(userId: string, sessionId: string): Promise<
         targetWeightKg: set.weightKg ?? set.targetWeightKg ?? null,
         targetDurationSec: set.durationSec ?? set.targetDurationSec ?? null,
         targetRpe: null,
+        targetZone: set.targetZone ?? null,
+        targetDistanceM: set.distanceM ?? set.targetDistanceM ?? null,
       })),
     };
   });
@@ -140,6 +159,8 @@ export async function createRoutine(
     exercises?: RoutineExerciseInput[];
     templateId?: string;
     fromSessionId?: string;
+    /** A routine made from a Coach block keeps the block's id (lib/training/week-apply.ts). */
+    blockKey?: string;
   },
   defaultUnit: WeightUnit
 ): Promise<{ routine: RoutineDTO; skipped: string[] }> {
@@ -167,6 +188,7 @@ export async function createRoutine(
     name: input.name,
     notes: input.notes || "",
     exercises: buildExercises(usable, snapshots, defaultUnit),
+    ...(input.blockKey ? { blockKey: input.blockKey } : {}),
   });
   return { routine: toRoutineDTO(routine.toObject() as IRoutine), skipped };
 }
@@ -215,13 +237,50 @@ export async function archiveRoutine(userId: string, routineId: string): Promise
   await getDb();
   const result = await Routine.updateOne(
     { _id: routineId, userId, archivedAt: null },
-    { $set: { archivedAt: new Date() } }
+    // An archived routine lets go of its Coach block, so the next week that uses the block makes a new one.
+    { $set: { archivedAt: new Date() }, $unset: { blockKey: "" } }
   );
   if (result.matchedCount === 0) throw notFound("Routine not found");
+  // Every day drops the routine. A day written since two sessions a day keeps its other routine
+  // (the first left also becomes `routineId`); an older day has no `routineIds` and keeps none.
+  // A pipeline is not cast by Mongoose, so the id goes in as an ObjectId.
+  const archived = new mongoose.Types.ObjectId(routineId);
   await User.updateOne(
-    { _id: userId },
-    { $set: { "weeklyRoutine.$[day].routineId": null } },
-    { arrayFilters: [{ "day.routineId": new mongoose.Types.ObjectId(routineId) }] }
+    { _id: userId, $or: [{ "weeklyRoutine.routineId": archived }, { "weeklyRoutine.routineIds": archived }] },
+    [
+      {
+        $set: {
+          weeklyRoutine: {
+            $map: {
+              input: "$weeklyRoutine",
+              as: "day",
+              in: {
+                $cond: [
+                  { $isArray: ["$$day.routineIds"] },
+                  {
+                    $let: {
+                      vars: {
+                        kept: { $filter: { input: "$$day.routineIds", as: "id", cond: { $ne: ["$$id", archived] } } },
+                      },
+                      in: {
+                        $mergeObjects: [
+                          "$$day",
+                          { routineIds: "$$kept", routineId: { $ifNull: [{ $arrayElemAt: ["$$kept", 0] }, null] } },
+                        ],
+                      },
+                    },
+                  },
+                  {
+                    $cond: [{ $eq: ["$$day.routineId", archived] }, { $mergeObjects: ["$$day", { routineId: null }] }, "$$day"],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    ],
+    { updatePipeline: true }
   );
 }
 
@@ -267,6 +326,9 @@ export async function applySessionToRoutine(userId: string, routineId: string, s
       if (source.weightKg != null) target.targetWeightKg = source.weightKg;
       if (source.durationSec != null && done.trackingType !== "weight_reps" && done.trackingType !== "bodyweight_reps") {
         target.targetDurationSec = source.durationSec;
+      }
+      if (source.distanceM != null && source.distanceM > 0 && done.trackingType === "cardio") {
+        target.targetDistanceM = source.distanceM;
       }
       if (target.repMin == null && target.repMax == null && source.reps != null) {
         target.repMin = source.reps;

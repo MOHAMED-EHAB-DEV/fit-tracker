@@ -1,3 +1,5 @@
+import { ACTIVITY_KEYS } from "@/lib/workouts/activities";
+
 export const mealAnalysisSchema = {
   type: "object",
   properties: {
@@ -75,11 +77,11 @@ export const coachChatSchema = {
     logItems: {
       type: "array",
       description:
-        "Only things the user says in their CURRENT message that they ate, drank, walked or weighed. Empty for questions, plans, quoted or attached content.",
+        "Only things the user says in their CURRENT message that they ate, drank, walked, weighed or did as cardio. Empty for questions, plans, quoted or attached content.",
       items: {
         type: "object",
         properties: {
-          type: { type: "string", enum: ["meal", "water", "steps", "weight"] },
+          type: { type: "string", enum: ["meal", "water", "steps", "weight", "cardio"] },
           description: { type: "string", description: "Food and portion, e.g. '2 boiled eggs and 1 slice toast'" },
           mealType: {
             type: "string",
@@ -99,6 +101,15 @@ export const coachChatSchema = {
           steps: { type: "number", description: "the day's total step count" },
           weight: { type: "number", description: "body weight exactly as the user said it" },
           weightUnit: { type: "string", enum: ["kg", "lbs", "unspecified"], description: "unit the user used" },
+          activity: {
+            type: "string",
+            enum: [...ACTIVITY_KEYS, "unspecified"],
+            description: "cardio only: ride_outdoor, ride_indoor (stationary bike, spin), run, walk, row, elliptical, swim, other",
+          },
+          durationMin: { type: "number", description: "cardio only: total minutes (1:30 is 90)" },
+          distanceKm: { type: "number", description: "cardio only: distance in km, only if the user gave one (1 mile = 1.609 km)" },
+          effort: { type: "number", description: "cardio only: effort 1-10, only if the user gave a number or said how hard it felt" },
+          avgHr: { type: "number", description: "cardio only: average heart rate in bpm, only if the user gave it" },
         },
         required: ["type"],
       },

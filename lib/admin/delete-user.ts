@@ -15,6 +15,7 @@ import PlannedEvent from "@/lib/db/models/PlannedEvent";
 import ExerciseCatalog from "@/lib/db/models/ExerciseCatalog";
 import NutritionPlan from "@/lib/db/models/NutritionPlan";
 import AssistantCommit from "@/lib/assistant/commit-model";
+import { deleteTracksForUser } from "@/lib/tracks/delete";
 import { notFound } from "@/lib/api/errors";
 import { parseCloudinaryUrl, type DeliveryType } from "@/lib/body-comp/public-id";
 import { canTouchMealImage, isLegacySharedMealImage } from "@/lib/nutrition/image-rules";
@@ -117,7 +118,8 @@ async function deleteDocuments(
     counts[label] = result.deletedCount ?? result.modifiedCount ?? 0;
   };
 
-  // Children first (sequential: a transaction runs on one connection).
+  // Children first (sequential: a transaction runs on one connection). Routes before their workouts.
+  await run("activityTracks", deleteTracksForUser(userId, session));
   await run("workoutSessions", WorkoutSession.deleteMany({ userId }, opts));
   await run("routines", Routine.deleteMany({ userId }, opts));
   await run("personalRecords", PersonalRecord.deleteMany({ userId }, opts));

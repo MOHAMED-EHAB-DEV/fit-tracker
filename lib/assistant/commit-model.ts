@@ -8,7 +8,7 @@ import mongoose, { Schema, type Model, type Types } from "mongoose";
 export interface IAssistantCommit {
   userId: Types.ObjectId;
   commitId: string;
-  kind: "meal" | "water" | "steps" | "weight";
+  kind: "meal" | "water" | "steps" | "weight" | "cardio";
   targetId: Types.ObjectId;
   status: "pending" | "done";
   createdAt: Date;
@@ -19,7 +19,7 @@ const AssistantCommitSchema = new Schema<IAssistantCommit>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     commitId: { type: String, required: true, maxlength: 64 },
-    kind: { type: String, enum: ["meal", "water", "steps", "weight"], required: true },
+    kind: { type: String, enum: ["meal", "water", "steps", "weight", "cardio"], required: true },
     targetId: { type: Schema.Types.ObjectId, required: true },
     status: { type: String, enum: ["pending", "done"], default: "pending" },
   },

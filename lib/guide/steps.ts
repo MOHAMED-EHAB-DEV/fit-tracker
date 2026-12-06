@@ -22,6 +22,9 @@ export const GUIDE_STEP_IDS = [
   "routine",
   "week-plan",
   "workout",
+  "cardio",
+  "zones",
+  "coach-week",
   "history",
   "exercises",
   "habit",
@@ -179,6 +182,36 @@ export const GUIDE_STEPS: readonly GuideStepDefinition[] = [
     buttonLabel: "Open Train",
   },
   {
+    id: "cardio",
+    group: "Train",
+    kind: "data",
+    title: "Log a ride or other cardio",
+    link: { href: "/workouts", sheet: "add-cardio" },
+    summary: "A ride, run or walk counts like any workout: in your history, your week and the day’s calories.",
+    how: ["Tap “Add cardio” on Train.", "Pick the activity.", "Enter the time, and the distance and effort if you know them, then tap “Save”."],
+    buttonLabel: "Add cardio",
+  },
+  {
+    id: "zones",
+    group: "Train",
+    kind: "data",
+    title: "Set your heart-rate zones",
+    link: { href: "/settings", sheet: "heart-rate" },
+    summary: "Your maximum heart rate sets five training zones, used for cardio targets and effort.",
+    how: ["Open “Heart rate and power” in Settings.", "Enter your maximum heart rate, or tap “Estimate from my age”.", "Tap “Save”."],
+    buttonLabel: "Open heart rate",
+  },
+  {
+    id: "coach-week",
+    group: "Train",
+    kind: "signal",
+    title: "Let the Coach build your week",
+    link: { href: "/workouts", sheet: "coach-week" },
+    summary: "Say what matters most and which days are free. The Coach plans the week; nothing is saved until you apply it.",
+    how: ["Tap “Build my week” on Train.", "Answer the questions, then tap “Build my week”.", "Swap or remove sessions, then tap “Apply week”."],
+    buttonLabel: "Build my week",
+  },
+  {
     id: "history",
     group: "Train",
     kind: "visit",
@@ -319,6 +352,8 @@ export type GuideDataStepId =
   | "routine"
   | "week-plan"
   | "workout"
+  | "cardio"
+  | "zones"
   | "habit"
   | "event"
   | "checkin"

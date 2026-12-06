@@ -5,6 +5,7 @@ import { META, METRIC_ROW, NUMBER, PlainValue, ROW_LABEL } from "@/components/ui
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Surface } from "@/components/ui/Surface";
 import { fromKg, type WeightUnit } from "@/lib/fitness/units";
+import { formatDurationShort } from "@/lib/workouts/calc";
 import { PR_KIND_LABELS, describeSetWithUnit, pluralize, relativeInstantLabel } from "@/lib/workouts/format";
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from "@/lib/workouts/taxonomy";
 import type { RecentPrSet } from "@/lib/workouts/records";
@@ -14,6 +15,9 @@ export interface WeekInsightsProps {
   /** Logged working sets per muscle group this week. */
   setsByMuscleGroup: Record<string, number>;
   volumeKg: number;
+  /** Seconds and metres of cardio this week (0 without cardio). */
+  cardioSec?: number;
+  distanceM?: number;
   workoutCount: number;
   recentRecords: RecentPrSet[];
   unit: WeightUnit;
@@ -25,6 +29,8 @@ export interface WeekInsightsProps {
 export function WeekInsights({
   setsByMuscleGroup,
   volumeKg,
+  cardioSec = 0,
+  distanceM = 0,
   workoutCount,
   recentRecords,
   unit,
@@ -54,7 +60,12 @@ export function WeekInsights({
             <dl className="divide-y divide-line">
               <Row label="Workouts" value={<PlainValue value={workoutCount} />} />
               <Row label="Sets" value={<PlainValue value={totalSets} />} />
-              <Row label="Volume" value={<PlainValue value={volume} unit={unit} />} />
+              {/* A week with cardio drops a zero volume and adds its time and distance; a gym week is unchanged. */}
+              {(cardioSec === 0 || volumeKg > 0) && <Row label="Volume" value={<PlainValue value={volume} unit={unit} />} />}
+              {cardioSec > 0 && <Row label="Cardio" value={<PlainValue value={formatDurationShort(cardioSec)} />} />}
+              {distanceM > 0 && (
+                <Row label="Distance" value={<PlainValue value={(distanceM / 1000).toFixed(distanceM < 10_000 ? 2 : 1)} unit="km" />} />
+              )}
             </dl>
             <div className="px-4 pt-3 pb-4">
               <h3 className={cn(META, "mb-2.5 font-medium")}>Sets per muscle group</h3>
@@ -116,7 +127,7 @@ export function WeekInsights({
                     </span>
                   </span>
                   <span className={cn(NUMBER, "shrink-0 text-section font-medium text-warn")}>
-                    {describeSetWithUnit({ ...record, distanceM: null }, record.unit)}
+                    {describeSetWithUnit(record, record.unit)}
                   </span>
                 </Link>
               </li>

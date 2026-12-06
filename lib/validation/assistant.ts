@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { boundedInt, boundedNumber, dateString, mealType, trimmedText, weightUnit } from "@/lib/validation/common";
+import { effortValue } from "@/lib/validation/workouts";
+import { ACTIVITY_KEYS } from "@/lib/workouts/activities";
+import { CARDIO_LIMITS } from "@/lib/workouts/cardio-limits";
 
 /** Request limits for the coach. Keep the JSON body well under the 4 MB platform limit. */
 export const CHAT_LIMITS = {
@@ -64,6 +67,9 @@ export const LOG_LIMITS = {
   steps: 100_000,
   weightKgMin: 20,
   weightKgMax: 400,
+  /** A cardio entry: up to 12 hours (the cardio log's own limit), up to 1,000 km. */
+  cardioMinutes: 720,
+  distanceKm: 1_000,
   /** How far back a chat log may be dated. */
   maxPastDays: 30,
 } as const;
@@ -105,11 +111,23 @@ export const weightProposalSchema = z.object({
   unit: weightUnit,
 });
 
+export const cardioProposalSchema = z.object({
+  kind: z.literal("cardio"),
+  id: proposalId,
+  date: dateString,
+  activity: z.enum(ACTIVITY_KEYS),
+  minutes: boundedInt(1, LOG_LIMITS.cardioMinutes),
+  distanceKm: boundedNumber(0, LOG_LIMITS.distanceKm).nullable().optional().default(null),
+  effort: effortValue.nullable().optional().default(null),
+  avgHr: boundedInt(CARDIO_LIMITS.heartRate.min, CARDIO_LIMITS.heartRate.max).nullable().optional().default(null),
+});
+
 export const logProposalSchema = z.discriminatedUnion("kind", [
   mealProposalSchema,
   waterProposalSchema,
   stepsProposalSchema,
   weightProposalSchema,
+  cardioProposalSchema,
 ]);
 
 export const commitRequestSchema = z.object({

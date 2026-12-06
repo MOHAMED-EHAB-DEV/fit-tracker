@@ -117,6 +117,7 @@ export function SetLedgerRow({
         type={set.type}
         ordinal={ordinal}
         rpe={set.rpe}
+        effortScale={trackingType === "cardio" ? "cardio" : "strength"}
         highlighted={isActive && !set.done}
         addedWeight={trackingType === "bodyweight_reps" ? { valueKg: set.weightKg, unit } : null}
         onChange={onChange}
@@ -177,7 +178,11 @@ export function SetLedgerRow({
               New PR
             </span>
           )}
-          {set.rpe != null && <span className="font-mono tabular-nums text-ink-3">RPE {set.rpe}</span>}
+          {set.rpe != null && (
+            <span className="font-mono tabular-nums text-ink-3">
+              {trackingType === "cardio" ? "Effort" : "RPE"} {set.rpe}
+            </span>
+          )}
         </p>
       )}
     </div>

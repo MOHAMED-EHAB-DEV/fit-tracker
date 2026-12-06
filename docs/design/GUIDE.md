@@ -34,16 +34,21 @@ Kinds: **data** = done when the stored data exists; **visit** = done when the sc
 | 8 | `routine` | Train | Create your first routine | data | a `Routine` exists | Train, New routine sheet (link to add) |
 | 9 | `week-plan` | Train | Plan your training week | data | `User.weeklyRoutine` has a day with a routine or a rest day | `/workouts` |
 | 10 | `workout` | Train | Finish a workout | data | a `WorkoutSession` with status `completed` | `/workouts` |
-| 11 | `history` | Train | See your records and history | visit | `/workouts/history` opened | `/workouts/history` |
-| 12 | `exercises` | Train | Look up an exercise | visit | `/workouts/exercises` opened | `/workouts/exercises` |
-| 13 | `habit` | Plan | Add a habit | data | a `Habit` exists | Habits, New habit sheet (link to add) |
-| 14 | `event` | Plan | Plan your day | data | a `PlannedEvent` exists | `/planner` |
-| 15 | `checkin` | Body | Do a full check-in | data | a `BodyComp` with body fat, a measurement or a photo | Body, Check in sheet (link to add) |
-| 16 | `bodyfat` | Body | Estimate your body fat | data | a `BodyComp` with `aiAnalysis` | Body, Check in sheet |
-| 17 | `coach` | Coach | Ask the Coach | signal | the chat route marks it after the first successful reply (nothing about a chat is stored on the server) | `/coach` |
-| 18 | `settings` | Make it yours | Set it up your way | visit | `/settings` opened | `/settings` |
-| 19 | `android` | Make it yours | Get the Android app (web) · Add a home-screen widget (in the Android app) | visit | the link is opened | releases URL from `services/webview-bridge.ts` · `/widgets` |
-| 20 | `ai-key` | Make it yours | Add your own AI key | data | the user has a personal Gemini key | Settings, AI features sheet (link to add) |
+| 11 | `cardio` | Train | Log a ride or other cardio | data | a completed `WorkoutSession` with a cardio exercise | Train, Add cardio sheet |
+| 12 | `zones` | Train | Set your heart-rate zones | data | `User.fitnessProfile.maxHr` is set | Settings, Heart rate and power sheet |
+| 13 | `coach-week` | Train | Let the Coach build your week | signal | "Apply week" saved a week the Coach (or the rules, without AI) proposed | Train, Build my week sheet |
+| 14 | `history` | Train | See your records and history | visit | `/workouts/history` opened | `/workouts/history` |
+| 15 | `exercises` | Train | Look up an exercise | visit | `/workouts/exercises` opened | `/workouts/exercises` |
+| 16 | `habit` | Plan | Add a habit | data | a `Habit` exists | Habits, New habit sheet (link to add) |
+| 17 | `event` | Plan | Plan your day | data | a `PlannedEvent` exists | `/planner` |
+| 18 | `checkin` | Body | Do a full check-in | data | a `BodyComp` with body fat, a measurement or a photo | Body, Check in sheet (link to add) |
+| 19 | `bodyfat` | Body | Estimate your body fat | data | a `BodyComp` with `aiAnalysis` | Body, Check in sheet |
+| 20 | `coach` | Coach | Ask the Coach | signal | the chat route marks it after the first successful reply (nothing about a chat is stored on the server) | `/coach` |
+| 21 | `settings` | Make it yours | Set it up your way | visit | `/settings` opened | `/settings` |
+| 22 | `android` | Make it yours | Get the Android app (web) · Add a home-screen widget (in the Android app) | visit | the link is opened | releases URL from `services/webview-bridge.ts` · `/widgets` |
+| 23 | `ai-key` | Make it yours | Add your own AI key | data | the user has a personal Gemini key | Settings, AI features sheet (link to add) |
+
+Steps 11 and 12 were added with cycling and cardio (`CYCLING.md`, Phase 2), and step 13 with the Coach's week (Phase 4), so the list grew from 20 to 23; an account that had finished the earlier steps sees the card again with the new steps open.
 
 "Estimate your body fat" is the AI estimate from a photo inside Check in. This is how the owner's "learn how to estimate your fat" was read; the owner has not confirmed that reading.
 
@@ -54,10 +59,10 @@ Copy for each step sheet (summary, then the how-lines) is written with the UI, u
 - **Sticky.** Once a step is done it stays done, even if the data is deleted later.
 - **Skip.** Any step can be skipped from its sheet. A skipped step counts as done for progress and for "all done", and shows as skipped in the list, where it can be opened again.
 - **Next step** = the first step in list order that is neither done nor skipped.
-- **The card** is on Today while the guide is neither hidden nor complete. When a workout is planned or in progress, the card is one row ("Getting started · 6 of 20 · Next: Add a habit") so the workout keeps the only ink button; otherwise it is the full card with the ink button. When the last step is done the card is gone; the "Guide" entry stays and shows the list.
+- **The card** is on Today while the guide is neither hidden nor complete. When a workout is planned or in progress, the card is one row ("Getting started · 6 of 23 · Next: Add a habit") so the workout keeps the only ink button; otherwise it is the full card with the ink button. When the last step is done the card is gone; the "Guide" entry stays and shows the list.
 - **Hide / show.** "Hide the guide" in the sheet removes the card. Settings has a row to show it again.
 - **Existing accounts.** The guide is evaluated lazily, the first time an account asks for it; no migration and no backfill job. Data steps are read from the account's real data, so an active user starts with those already ticked. Visit steps have nothing stored to read: on the first evaluation of an account that is at least 14 days old, every visit step is credited as done. Such a user therefore sees only actions they have never taken, and sees no card at all if there are none.
-- **AI steps** (`scan`, `bodyfat`, `coach`) depend on the shared quota. They never block anything: if the AI refuses, the step simply stays open and can be skipped.
+- **AI steps** (`scan`, `bodyfat`, `coach`) depend on the shared quota. They never block anything: if the AI refuses, the step simply stays open and can be skipped. `coach-week` is not one of them: without the AI the week is built by rules, and applying it ticks the step.
 
 ## Data and server
 

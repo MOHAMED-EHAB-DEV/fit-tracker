@@ -109,6 +109,9 @@ function toRequestBody(state: EditorState) {
           targetWeightKg: set.targetWeightKg,
           targetDurationSec: set.targetDurationSec,
           targetRpe: set.targetRpe,
+          // Cardio targets travel only when set, so a gym set's request is as before.
+          ...(set.targetZone != null ? { targetZone: set.targetZone } : {}),
+          ...(set.targetDistanceM != null ? { targetDistanceM: set.targetDistanceM } : {}),
         };
       }),
     })),

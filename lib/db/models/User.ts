@@ -19,8 +19,13 @@ export interface IWeeklyRoutineDay {
   workoutName: string;
   isRestDay: boolean;
   targetMuscleGroups?: string[];
-  /** The routine performed on this day (null = unassigned or rest day). */
+  /** The routine performed on this day (null = unassigned or rest day). Also the first of `routineIds`. */
   routineId?: mongoose.Types.ObjectId | null;
+  /**
+   * Up to two routines, in order. Written since two sessions a day; older days
+   * have only `routineId` and are read as `[routineId]`, never rewritten.
+   */
+  routineIds?: mongoose.Types.ObjectId[];
 }
 
 export interface IUser extends Document {
@@ -45,6 +50,10 @@ export interface IUser extends Document {
     targetFatG: number | null;
     targetFiberG: number | null;
     calorieAdjustment?: number | null;
+    /** Optional: the user's own maximum heart rate (bpm). Absent = estimate from age when needed. */
+    maxHr?: number | null;
+    /** Optional: functional threshold power (W). Never estimated. */
+    ftpW?: number | null;
   };
   preferences: {
     stepGoal: number | null;
@@ -127,6 +136,9 @@ const UserSchema = new Schema<IUser>(
       targetFatG: { type: Number, default: null },
       targetFiberG: { type: Number, default: null },
       calorieAdjustment: { type: Number, default: null },
+      // No defaults: stored only once the user sets them (Settings > Heart rate and power).
+      maxHr: { type: Number, min: 100, max: 240 },
+      ftpW: { type: Number, min: 50, max: 600 },
     },
     preferences: {
       stepGoal: { type: Number, default: null },
@@ -154,6 +166,8 @@ const UserSchema = new Schema<IUser>(
           isRestDay: { type: Boolean, default: false },
           targetMuscleGroups: [{ type: String }],
           routineId: { type: Schema.Types.ObjectId, ref: "Routine", default: null },
+          // No default: an older day keeps no key at all (read as [routineId]).
+          routineIds: { type: [{ type: Schema.Types.ObjectId, ref: "Routine" }], default: undefined },
           _id: false,
         },
       ],

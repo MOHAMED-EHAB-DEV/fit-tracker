@@ -13,6 +13,7 @@ import Routine from "@/lib/db/models/Routine";
 import WorkoutSession from "@/lib/db/models/WorkoutSession";
 import PersonalRecord from "@/lib/db/models/PersonalRecord";
 import { ensureWorkoutsMigrated } from "@/lib/workouts/migrate";
+import { tracksForExport } from "@/lib/tracks/store";
 import { localDateString } from "@/lib/time";
 
 /** Upper bound per collection, so one export can never exhaust memory. */
@@ -28,7 +29,7 @@ export const GET = route({ rateLimit: RATE_LIMITS.exportPerHour }, async ({ sess
   await ensureWorkoutsMigrated(session.userId);
   const userId = session.userId;
 
-  const [user, dailyLogs, meals, bodyComposition, habits, plannedEvents, customExercises, routines, workouts, records] =
+  const [user, dailyLogs, meals, bodyComposition, habits, plannedEvents, customExercises, routines, workouts, records, tracks] =
     await Promise.all([
       User.findById(userId)
         .select("name email role fitnessProfile preferences computed weeklyRoutine createdAt")
@@ -50,6 +51,8 @@ export const GET = route({ rateLimit: RATE_LIMITS.exportPerHour }, async ({ sess
         .limit(MAX_DOCUMENTS)
         .lean(),
       PersonalRecord.find({ userId }).select("-__v -userId").limit(MAX_DOCUMENTS).lean(),
+      // Recorded workouts: totals, time in zones and the route in degrees (each linked by its workout's id).
+      tracksForExport(userId, MAX_DOCUMENTS),
     ]);
 
   if (!user) throw notFound("User not found");
@@ -82,6 +85,7 @@ export const GET = route({ rateLimit: RATE_LIMITS.exportPerHour }, async ({ sess
       routines: routines.length,
       workouts: workouts.length,
       personalRecords: records.length,
+      tracks: tracks.length,
     },
     dailyLogs,
     meals,
@@ -92,6 +96,7 @@ export const GET = route({ rateLimit: RATE_LIMITS.exportPerHour }, async ({ sess
     routines,
     workouts,
     personalRecords: records,
+    tracks,
   };
 
   const fileDate = localDateString(new Date(), session.timezone);

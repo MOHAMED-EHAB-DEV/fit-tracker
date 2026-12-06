@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState, useTransition } from "react";
+import React, { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, MoreHorizontal, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Copy, MoreHorizontal, Pencil, Play, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -17,6 +17,9 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/Surface";
 import { useToast } from "@/components/ui/Toast";
 import { announceActiveSessionChange } from "@/components/workout/ActiveSessionBar";
+import { AddCardioSheet } from "@/components/workout/cardio/AddCardioSheet";
+import { ImportFileSheet } from "@/components/workout/cardio/ImportFileSheet";
+import { CoachWeekSheet } from "@/components/workout/CoachWeekSheet";
 import { StartWorkoutSheet } from "@/components/workout/StartWorkoutSheet";
 import { TrainNav } from "@/components/workout/TrainNav";
 import { useStartWorkout, type StartInput } from "@/components/workout/useStartWorkout";
@@ -28,11 +31,14 @@ import { api, ApiError, errorMessage } from "@/lib/client/api";
 import { markDashboardStale } from "@/lib/dashboard/stale";
 import { formatVolume } from "@/lib/fitness/units";
 import { formatDateString, type WeekdayKey } from "@/lib/time";
-import { formatDuration, formatDurationShort } from "@/lib/workouts/calc";
-import { pluralize, relativeInstantLabel, toDateTimeLocalValue } from "@/lib/workouts/format";
+import { formatDuration } from "@/lib/workouts/calc";
+import { pluralize, relativeInstantLabel, sessionSummaryParts, toDateTimeLocalValue } from "@/lib/workouts/format";
 import { routineTag } from "@/lib/workouts/routine-tag";
 import { clearDraft, pruneDrafts } from "@/lib/workouts/session-state";
+import { doneSessionKind, MAX_SESSIONS_PER_DAY, todayPlanState } from "@/lib/workouts/week-plan";
+import type { WeekHint } from "@/lib/training/rules";
 import { cn } from "@/lib/utils";
+import type { ActivityKey } from "@/lib/workouts/activities";
 import type { RoutineDTO, RoutineSummaryDTO, SessionSummaryDTO, WeeklyScheduleDayDTO } from "@/lib/workouts/types";
 
 export interface TemplateSummary {
@@ -47,6 +53,8 @@ interface TrainHubProps {
   routines: RoutineSummaryDTO[];
   /** Seven days, in the user's week order. */
   schedule: WeeklyScheduleDayDTO[];
+  /** The week's hints ("Usually better: ..."), worked out with the schedule. */
+  hints: WeekHint[];
   /** Calendar dates of this week, in the same order as `schedule`. */
   weekDates: string[];
   today: string;
@@ -54,6 +62,8 @@ interface TrainHubProps {
   /** Workouts finished this week. */
   weekSessions: SessionSummaryDTO[];
   templates: TemplateSummary[];
+  /** Cardio activities that can be logged (an activity an admin archived is left out). */
+  cardioActivities: ActivityKey[];
 }
 
 const WEEKDAY_LABELS: Record<WeekdayKey, string> = {
@@ -73,7 +83,18 @@ const QUIET =
   "inline-flex min-h-11 items-center justify-center gap-1 px-1 text-sm font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-50 cursor-pointer";
 
 /** The Train tab: today's workout, the week plan, routines. */
-export function TrainHub({ active, routines, schedule, weekDates, today, todayKey, weekSessions, templates }: TrainHubProps) {
+export function TrainHub({
+  active,
+  routines,
+  schedule,
+  hints,
+  weekDates,
+  today,
+  todayKey,
+  weekSessions,
+  templates,
+  cardioActivities,
+}: TrainHubProps) {
   const router = useRouter();
   const { toast } = useToast();
   const { weightUnit, timezone } = useUser();
@@ -85,9 +106,16 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [editingDay, setEditingDay] = useState<WeekdayKey | null>(null);
-  const [plan, setPlan] = useState<{ source: WeeklyScheduleDayDTO[]; days: WeeklyScheduleDayDTO[] }>({
+  // The day sheet: "one" saves the tapped routine at once (as always); "two" chooses up to two, saved with Save.
+  const [dayMode, setDayMode] = useState<"one" | "two">("one");
+  // The routines chosen in the "two" mode, in order.
+  const [dayDraft, setDayDraft] = useState<string[]>([]);
+  // Only the newest save's answer (or failure) updates the week shown.
+  const daySaveCount = useRef(0);
+  const [plan, setPlan] = useState<{ source: WeeklyScheduleDayDTO[]; days: WeeklyScheduleDayDTO[]; hints: WeekHint[] }>({
     source: schedule,
     days: schedule,
+    hints,
   });
   const [isNewOpen, setIsNewOpen] = useState(false);
   const [newName, setNewName] = useState("");
@@ -95,9 +123,12 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
   const [pastStart, setPastStart] = useState("");
   const [pastRoutineId, setPastRoutineId] = useState("");
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isCardioOpen, setIsCardioOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isCoachWeekOpen, setIsCoachWeekOpen] = useState(false);
 
   // Fresh server data replaces the optimistic copy of the week plan.
-  if (plan.source !== schedule) setPlan({ source: schedule, days: schedule });
+  if (plan.source !== schedule) setPlan({ source: schedule, days: schedule, hints });
 
   const isBusy = busy !== null || isNavigating || starter.isBusy;
   const startKey = starter.busyKey;
@@ -117,10 +148,12 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
   });
 
   const visibleRoutines = routines.filter((routine) => !routineDelete.isHidden(routine.id));
-  // A deleted routine also leaves the week plan.
-  const days = plan.days.map((day) =>
-    day.routineId && routineDelete.isHidden(day.routineId) ? { ...day, routineId: null, routineName: null } : day
-  );
+  // A deleted routine also leaves the week plan (a day keeps its other routine).
+  const days = plan.days.map((day) => {
+    const kept = day.routines.filter((item) => !routineDelete.isHidden(item.id));
+    if (kept.length === day.routines.length) return day;
+    return { ...day, routines: kept, routineId: kept[0]?.id ?? null, routineName: kept[0]?.name ?? null };
+  });
 
   // Drafts of workouts that are no longer running are removed from this device.
   useEffect(() => {
@@ -128,10 +161,24 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
   }, [active?.id]);
 
   const todayPlan = days.find((day) => day.dayOfWeek === todayKey);
-  const todayRoutine = todayPlan?.routineId ? visibleRoutines.find((routine) => routine.id === todayPlan.routineId) : undefined;
+  const plannedToday = (todayPlan?.routines ?? []).flatMap((item) => {
+    const routine = visibleRoutines.find((candidate) => candidate.id === item.id);
+    return routine ? [{ ...routine, kind: item.kind }] : [];
+  });
   // Newest first (the week comes oldest first).
   const doneToday = weekSessions.filter((session) => session.localDate === today).reverse();
   const doneDates = new Set(weekSessions.map((session) => session.localDate));
+  // The first planned session not done yet (by routine, else by kind), and the other one still to do.
+  const todayState = todayPlanState(
+    plannedToday,
+    doneToday.map((session) => ({ routineId: session.routineId, kind: doneSessionKind(session) }))
+  );
+  const todayRoutine = todayState.next;
+  const doneRoutineIds = new Set(doneToday.map((session) => session.routineId));
+  const pickerPlannedIds = [
+    ...plannedToday.filter((routine) => !doneRoutineIds.has(routine.id)),
+    ...plannedToday.filter((routine) => doneRoutineIds.has(routine.id)),
+  ].map((routine) => routine.id);
 
   const discardSession = async (sessionId: string): Promise<boolean> => {
     setBusy("discard");
@@ -188,27 +235,65 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
     }
   };
 
-  const setDayPlan = async (dayOfWeek: WeekdayKey, choice: { routineId: string | null; isRestDay: boolean }) => {
+  const openDay = (dayOfWeek: WeekdayKey) => {
+    const day = days.find((item) => item.dayOfWeek === dayOfWeek);
+    const planned = (day?.routines ?? []).filter((item) => !routineDelete.isHidden(item.id)).map((item) => item.id);
+    setDayDraft(planned);
+    setDayMode(planned.length > 1 ? "two" : "one");
+    setEditingDay(dayOfWeek);
+  };
+
+  const toggleDraft = (routineId: string) =>
+    setDayDraft((current) =>
+      current.includes(routineId)
+        ? current.filter((id) => id !== routineId)
+        : current.length < MAX_SESSIONS_PER_DAY
+          ? [...current, routineId]
+          : current
+    );
+
+  const setDayPlan = async (dayOfWeek: WeekdayKey, choice: { routineIds: string[]; isRestDay: boolean }) => {
     const before = plan;
-    const routine = choice.routineId ? routines.find((item) => item.id === choice.routineId) : undefined;
+    const picked = choice.routineIds
+      .map((id) => routines.find((item) => item.id === id))
+      .filter((routine): routine is RoutineSummaryDTO => Boolean(routine));
     const next = days.map((day) =>
       day.dayOfWeek === dayOfWeek
-        ? { ...day, routineId: routine?.id ?? null, routineName: routine?.name ?? null, isRestDay: !routine && choice.isRestDay }
+        ? {
+            ...day,
+            routineId: picked[0]?.id ?? null,
+            routineName: picked[0]?.name ?? null,
+            // Kind and length come back from the server with the hints.
+            routines: picked.map(
+              (routine) =>
+                day.routines.find((item) => item.id === routine.id) ?? { id: routine.id, name: routine.name, kind: "gym" as const, minutes: 0 }
+            ),
+            isRestDay: picked.length === 0 && choice.isRestDay,
+          }
         : day
     );
-    setPlan({ source: schedule, days: next });
+    setPlan({ source: schedule, days: next, hints: plan.hints });
     setEditingDay(null);
+    const save = ++daySaveCount.current;
     try {
       markDashboardStale();
-      await api("/api/user/weekly-routine", {
+      const saved = await api<{ days: WeeklyScheduleDayDTO[]; hints: WeekHint[] }>("/api/user/weekly-routine", {
         method: "PUT",
         body: {
-          days: next.map((day) => ({ dayOfWeek: day.dayOfWeek, routineId: day.routineId, isRestDay: day.isRestDay })),
+          days: next.map((day) => ({
+            dayOfWeek: day.dayOfWeek,
+            routineIds: day.routines.map((item) => item.id),
+            isRestDay: day.isRestDay,
+          })),
         },
       });
+      // The saved week and its hints at once; fresh server data replaces them on the refresh.
+      if (save === daySaveCount.current) {
+        setPlan((current) => (current.source === schedule ? { source: schedule, days: saved.days, hints: saved.hints } : current));
+      }
       refresh();
     } catch (err) {
-      setPlan(before);
+      if (save === daySaveCount.current) setPlan(before);
       toast(errorMessage(err, "The week plan could not be saved."), "error");
     }
   };
@@ -242,8 +327,14 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
 
   // The guide's "Create your first routine" link ("/workouts?sheet=new-routine").
   useSheetParam("new-routine", openNewRoutine);
+  // The guide's "Log a ride or other cardio" link ("/workouts?sheet=add-cardio").
+  useSheetParam("add-cardio", () => setIsCardioOpen(true));
+  // The guide's "Let the Coach build your week" link ("/workouts?sheet=coach-week").
+  useSheetParam("coach-week", () => setIsCoachWeekOpen(true));
 
   const editingDayPlan = editingDay ? days.find((day) => day.dayOfWeek === editingDay) : undefined;
+  const editingIds = (editingDayPlan?.routines ?? []).map((item) => item.id);
+  const isDraftChanged = dayDraft.length !== editingIds.length || dayDraft.some((id, index) => id !== editingIds[index]);
 
   return (
     <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
@@ -254,7 +345,9 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
       <div className="space-y-3">
         <TodayBar
           active={active}
-          todayRoutine={todayRoutine ?? null}
+          todayRoutine={todayRoutine}
+          laterRoutine={todayState.later}
+          position={todayState.position}
           isRestDay={Boolean(todayPlan && !todayPlan.routineId && todayPlan.isRestDay)}
           doneToday={doneToday}
           volumeLabel={(session) => (session.totals.volumeKg > 0 ? formatVolume(session.totals.volumeKg, weightUnit) : null)}
@@ -277,8 +370,25 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
           doneDates={doneDates}
           hasActive={Boolean(active && !active.isPastLog)}
           routineNames={visibleRoutines.map((routine) => routine.name)}
-          onEdit={setEditingDay}
+          hints={plan.hints}
+          onEdit={openDay}
+          onBuild={() => setIsCoachWeekOpen(true)}
         />
+
+        {cardioActivities.length > 0 && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setIsCardioOpen(true)}
+            className="flex min-h-16 w-full items-center gap-3 rounded-card border border-line bg-surface px-4 py-2.5 text-start transition-colors hover:bg-elevated/60 active:bg-elevated cursor-pointer"
+          >
+            <span className="min-w-0 flex-1">
+              <span className={cn(ROW_LABEL, "block")}>Add cardio</span>
+              <span className={cn(META, "mt-0.5 block")}>Log a ride, run, walk or other cardio</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-ink-3" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <section aria-labelledby="routines-title" className="space-y-2">
@@ -345,33 +455,90 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
         isOpen={Boolean(editingDay)}
         onClose={() => setEditingDay(null)}
         title={editingDay ? WEEKDAY_LABELS[editingDay] : "Day"}
-        description="What do you train on this day?"
+        description={dayMode === "two" ? "Choose up to two, in the order you train them." : "What do you train on this day?"}
         size="sm"
+        footer={
+          editingDay && dayMode === "two" ? (
+            <Button
+              size="xl"
+              fullWidth
+              disabled={!isDraftChanged}
+              onClick={() => void setDayPlan(editingDay, { routineIds: dayDraft, isRestDay: false })}
+            >
+              Save
+            </Button>
+          ) : undefined
+        }
       >
-        {editingDay && (
-          <div role="radiogroup" aria-label="Plan for this day" className="-mx-1 space-y-0.5">
-            {visibleRoutines.map((routine) => (
+        {editingDay && dayMode === "one" && (
+          <div className="-mx-1">
+            <div role="radiogroup" aria-label="Plan for this day" className="space-y-0.5">
+              {visibleRoutines.map((routine) => (
+                <DayOption
+                  key={routine.id}
+                  label={routine.name}
+                  detail={pluralize(routine.exerciseCount, "exercise")}
+                  selected={dayDraft.length === 1 && dayDraft[0] === routine.id}
+                  onSelect={() => void setDayPlan(editingDay, { routineIds: [routine.id], isRestDay: false })}
+                />
+              ))}
               <DayOption
-                key={routine.id}
-                label={routine.name}
-                detail={pluralize(routine.exerciseCount, "exercise")}
-                selected={editingDayPlan?.routineId === routine.id}
-                onSelect={() => void setDayPlan(editingDay, { routineId: routine.id, isRestDay: false })}
+                label="Rest day"
+                selected={dayDraft.length === 0 && Boolean(editingDayPlan?.isRestDay)}
+                onSelect={() => void setDayPlan(editingDay, { routineIds: [], isRestDay: true })}
               />
-            ))}
-            <DayOption
-              label="Rest day"
-              selected={!editingDayPlan?.routineId && Boolean(editingDayPlan?.isRestDay)}
-              onSelect={() => void setDayPlan(editingDay, { routineId: null, isRestDay: true })}
-            />
-            <DayOption
-              label="Not planned"
-              selected={!editingDayPlan?.routineId && !editingDayPlan?.isRestDay}
-              onSelect={() => void setDayPlan(editingDay, { routineId: null, isRestDay: false })}
-            />
-            {visibleRoutines.length === 0 && (
-              <p className="px-3 pt-2 text-sm text-ink-2">Create a routine first to plan it on a day.</p>
+              <DayOption
+                label="Not planned"
+                selected={dayDraft.length === 0 && !editingDayPlan?.isRestDay}
+                onSelect={() => void setDayPlan(editingDay, { routineIds: [], isRestDay: false })}
+              />
+              {visibleRoutines.length === 0 && (
+                <p className="px-3 pt-2 text-sm text-ink-2">Create a routine first to plan it on a day.</p>
+              )}
+            </div>
+            {visibleRoutines.length > 1 && (
+              <button type="button" className={cn(QUIET, "mt-1 w-full")} onClick={() => setDayMode("two")}>
+                Two sessions on this day
+              </button>
             )}
+          </div>
+        )}
+        {editingDay && dayMode === "two" && (
+          <div className="-mx-1 space-y-0.5">
+            {visibleRoutines.length > 0 && (
+              <div role="group" aria-label="Sessions on this day" className="space-y-0.5">
+                {visibleRoutines.map((routine) => {
+                  const order = dayDraft.indexOf(routine.id);
+                  return (
+                    <DayOption
+                      key={routine.id}
+                      multiple
+                      label={routine.name}
+                      detail={pluralize(routine.exerciseCount, "exercise")}
+                      selected={order !== -1}
+                      order={order === -1 ? null : order + 1}
+                      disabled={order === -1 && dayDraft.length >= MAX_SESSIONS_PER_DAY}
+                      onSelect={() => toggleDraft(routine.id)}
+                    />
+                  );
+                })}
+                {dayDraft.length >= MAX_SESSIONS_PER_DAY && (
+                  <p className="px-3 py-1 text-[13px] leading-[18px] text-ink-2">Two a day at most. Tap one to take it off.</p>
+                )}
+              </div>
+            )}
+            <div role="radiogroup" aria-label="Or no session" className="space-y-0.5">
+              <DayOption
+                label="Rest day"
+                selected={dayDraft.length === 0 && Boolean(editingDayPlan?.isRestDay)}
+                onSelect={() => void setDayPlan(editingDay, { routineIds: [], isRestDay: true })}
+              />
+              <DayOption
+                label="Not planned"
+                selected={dayDraft.length === 0 && !editingDayPlan?.isRestDay}
+                onSelect={() => void setDayPlan(editingDay, { routineIds: [], isRestDay: false })}
+              />
+            </div>
           </div>
         )}
       </Sheet>
@@ -492,11 +659,35 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
           isOpen={isPickerOpen}
           onClose={() => setIsPickerOpen(false)}
           routines={visibleRoutines}
-          plannedRoutineId={todayRoutine?.id ?? null}
+          plannedRoutineIds={pickerPlannedIds}
           today={today}
           starter={starter}
         />
       )}
+
+      <AddCardioSheet
+        isOpen={isCardioOpen}
+        onClose={() => setIsCardioOpen(false)}
+        activities={cardioActivities}
+        onImport={() => {
+          setIsCardioOpen(false);
+          setIsImportOpen(true);
+        }}
+      />
+      <ImportFileSheet isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} activities={cardioActivities} />
+
+      <CoachWeekSheet
+        isOpen={isCoachWeekOpen}
+        onClose={() => setIsCoachWeekOpen(false)}
+        days={days}
+        hasRoutines={visibleRoutines.length > 0}
+        onApplied={(saved) => {
+          // The saved week and its hints at once; the refresh brings the new routines and fresh data.
+          daySaveCount.current += 1;
+          setPlan({ source: schedule, days: saved.days, hints: saved.hints });
+          refresh();
+        }}
+      />
 
       {starter.dialog}
 
@@ -525,7 +716,12 @@ export function TrainHub({ active, routines, schedule, weekDates, today, todayKe
 
 interface TodayBarProps {
   active: SessionSummaryDTO | null;
+  /** The planned routine to start next (the first one not done). */
   todayRoutine: RoutineSummaryDTO | null;
+  /** On a day with two planned sessions: the other one still to do. */
+  laterRoutine: RoutineSummaryDTO | null;
+  /** On a day with two planned sessions: which one `todayRoutine` is. */
+  position: 1 | 2 | null;
   isRestDay: boolean;
   /** Workouts finished today, newest first. */
   doneToday: SessionSummaryDTO[];
@@ -548,6 +744,8 @@ const TITLE = "truncate text-lg font-semibold tracking-[-0.015em] text-ink";
 function TodayBar({
   active,
   todayRoutine,
+  laterRoutine,
+  position,
   isRestDay,
   doneToday,
   volumeLabel,
@@ -613,45 +811,23 @@ function TodayBar({
   }
 
   const done = doneToday[0] ?? null;
-  const chooseLabel = done ? "Start another workout" : todayRoutine ? "Start a different workout" : "Choose a routine";
+  const chooseLabel = todayRoutine ? "Start a different workout" : done ? "Start another workout" : "Choose a routine";
   const choose = onChoose ? (
     <button type="button" disabled={isBusy} aria-haspopup="dialog" onClick={onChoose} className={cn(QUIET, "w-full")}>
       {chooseLabel}
     </button>
   ) : null;
 
-  if (done) {
-    const volume = volumeLabel(done);
-    return (
-      <Surface as="section" aria-label="Today" className={cn(choose && "pb-1.5")}>
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className={cn(LABEL, "mb-0.5 inline-flex items-center gap-1.5 text-ink-2")}>
-              <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
-              Done today
-            </p>
-            <h2 className={TITLE}>{done.name}</h2>
-            <p className={cn(SUB, "mt-0.5 truncate")}>
-              {formatDurationShort(done.durationSec)} · {pluralize(done.totals.completedSets, "set")}
-              {volume ? ` · ${volume}` : ""}
-              {done.totals.prCount > 0 && <span className="text-warn"> · {pluralize(done.totals.prCount, "new record")}</span>}
-            </p>
-          </div>
-          <Link href={`/workouts/history/${done.id}`} className={buttonClasses({ variant: "secondary", size: "comfy" })}>
-            View
-          </Link>
-        </div>
-        {choose && <div className="mt-2">{choose}</div>}
-      </Surface>
-    );
-  }
-
+  // A planned session still to do comes first; with one planned, anything done today ends the plan.
   if (todayRoutine) {
     return (
       <Surface as="section" aria-label="Today" className={cn(choose && "pb-1.5")}>
-        <p className={cn(LABEL, "text-ink-2")}>Planned for today</p>
+        <p className={cn(LABEL, "text-ink-2")}>Planned for today{position ? ` · ${position} of 2` : ""}</p>
         <h2 className={cn(TITLE, "mt-0.5")}>{todayRoutine.name}</h2>
-        <p className={cn(SUB, "mt-0.5 mb-3.5")}>{pluralize(todayRoutine.exerciseCount, "exercise")}</p>
+        <p className={cn(SUB, "mt-0.5 mb-3.5 truncate")}>
+          {pluralize(todayRoutine.exerciseCount, "exercise")}
+          {laterRoutine && ` · then ${laterRoutine.name}`}
+        </p>
         {todayRoutine.exerciseCount > 0 ? (
           <Button
             size="xl"
@@ -671,6 +847,31 @@ function TodayBar({
           </Link>
         )}
         {choose}
+      </Surface>
+    );
+  }
+
+  if (done) {
+    const volume = volumeLabel(done);
+    return (
+      <Surface as="section" aria-label="Today" className={cn(choose && "pb-1.5")}>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className={cn(LABEL, "mb-0.5 inline-flex items-center gap-1.5 text-ink-2")}>
+              <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+              Done today
+            </p>
+            <h2 className={TITLE}>{done.name}</h2>
+            <p className={cn(SUB, "mt-0.5 truncate")}>
+              {sessionSummaryParts(done, () => volume).join(" · ")}
+              {done.totals.prCount > 0 && <span className="text-warn"> · {pluralize(done.totals.prCount, "new record")}</span>}
+            </p>
+          </div>
+          <Link href={`/workouts/history/${done.id}`} className={buttonClasses({ variant: "secondary", size: "comfy" })}>
+            View
+          </Link>
+        </div>
+        {choose && <div className="mt-2">{choose}</div>}
       </Surface>
     );
   }
@@ -696,11 +897,17 @@ interface WeekPlanProps {
   hasActive: boolean;
   /** Every routine's name, so two routines never get the same tag. */
   routineNames: string[];
+  /** "Usually better: ..." under the week; they never block anything. */
+  hints: WeekHint[];
   onEdit: (day: WeekdayKey) => void;
+  /** Opens "Build my week" (the Coach's week). */
+  onBuild: () => void;
 }
 
-/** The week as seven cells: routine or rest, a bar when trained; tap a day to change it. */
-function WeekPlan({ days, weekDates, todayKey, doneDates, hasActive, routineNames, onEdit }: WeekPlanProps) {
+/** The week as seven cells: routines (up to two) or rest, a bar when trained; tap a day to change it. */
+function WeekPlan({ days, weekDates, todayKey, doneDates, hasActive, routineNames, hints, onEdit, onBuild }: WeekPlanProps) {
+  // Every cell gets a second line when any day has two sessions, so the cells stay the same height.
+  const twoLines = days.some((day) => day.routines.length > 1);
   return (
     <Surface as="section" aria-labelledby="week-title" className="px-3 pt-3.5 pb-2.5">
       <div className="flex items-center justify-between gap-3 px-1">
@@ -716,7 +923,12 @@ function WeekPlan({ days, weekDates, todayKey, doneDates, hasActive, routineName
           const isToday = key === todayKey;
           const trained = date ? doneDates.has(date) : false;
           const name = WEEKDAY_LABELS[key];
-          const status = day.routineName ?? (day.isRestDay ? "Rest day" : "Not planned");
+          const status =
+            day.routines.length > 0
+              ? day.routines.map((item) => item.name).join(" and ")
+              : day.isRestDay
+                ? "Rest day"
+                : "Not planned";
           return (
             <li key={key}>
               <button
@@ -737,9 +949,16 @@ function WeekPlan({ days, weekDates, todayKey, doneDates, hasActive, routineName
                   {name.slice(0, 1)}
                 </span>
                 {/* No side padding: a five-letter name ("Lower") has to fit a 375px phone. */}
-                <span aria-hidden="true" className="flex h-4 w-full items-center justify-center">
-                  {day.routineName ? (
-                    <span className="truncate text-xs font-medium text-ink">{routineTag(day.routineName, routineNames)}</span>
+                <span
+                  aria-hidden="true"
+                  className={cn("flex w-full flex-col items-center justify-center", twoLines ? "h-8" : "h-4")}
+                >
+                  {day.routines.length > 0 ? (
+                    day.routines.map((item) => (
+                      <span key={item.id} className="block max-w-full truncate text-xs font-medium text-ink">
+                        {routineTag(item.name, routineNames)}
+                      </span>
+                    ))
                   ) : day.isRestDay ? (
                     <span className="text-xs font-medium text-ink-3">Rest</span>
                   ) : (
@@ -758,6 +977,21 @@ function WeekPlan({ days, weekDates, todayKey, doneDates, hasActive, routineName
           );
         })}
       </ol>
+      {hints.length > 0 && (
+        <ul aria-label="Hints for this week" className="mt-2 space-y-1.5 border-t border-line px-1 pt-2.5">
+          {hints.map((hint) => (
+            <li key={hint.rule} className="text-[13px] leading-[18px] text-ink-2">
+              {hint.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-1.5 border-t border-line pt-0.5">
+        <button type="button" aria-haspopup="dialog" onClick={onBuild} className={cn(QUIET, "w-full")}>
+          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          Build my week
+        </button>
+      </div>
     </Surface>
   );
 }
@@ -848,21 +1082,31 @@ function DayOption({
   detail,
   selected,
   onSelect,
+  multiple = false,
+  order = null,
+  disabled = false,
 }: {
   label: string;
   detail?: string;
   selected: boolean;
   onSelect: () => void;
+  /** One of several that can be chosen together (a checkbox), not one of a set (a radio). */
+  multiple?: boolean;
+  /** The chosen routine's place in the day (1 or 2), shown in its circle. */
+  order?: number | null;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      role="radio"
+      role={multiple ? "checkbox" : "radio"}
       aria-checked={selected}
+      disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "flex min-h-13 w-full items-center gap-3 rounded-control px-3 py-2 text-start transition-colors cursor-pointer",
-        selected ? "bg-elevated" : "hover:bg-elevated/60"
+        "flex min-h-13 w-full items-center gap-3 rounded-control px-3 py-2 text-start transition-colors",
+        disabled ? "opacity-50" : "cursor-pointer",
+        selected ? "bg-elevated" : !disabled && "hover:bg-elevated/60"
       )}
     >
       <span
@@ -872,7 +1116,12 @@ function DayOption({
           selected ? "border-ink bg-ink text-ink-inverse" : "border-line-strong"
         )}
       >
-        {selected && <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+        {selected &&
+          (order ? (
+            <span className="text-xs font-semibold leading-none">{order}</span>
+          ) : (
+            <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+          ))}
       </span>
       <span className="min-w-0 flex-1">
         <span className={cn(ROW_LABEL, "block truncate")}>{label}</span>

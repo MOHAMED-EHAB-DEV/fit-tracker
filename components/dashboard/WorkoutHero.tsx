@@ -9,8 +9,8 @@ import { Surface } from "@/components/ui/Surface";
 import { StartWorkoutSheet, type PickerRoutine } from "@/components/workout/StartWorkoutSheet";
 import { useStartWorkout } from "@/components/workout/useStartWorkout";
 import { useElapsed } from "@/hooks/useElapsed";
-import { formatDuration, formatDurationShort } from "@/lib/workouts/calc";
-import { pluralize } from "@/lib/workouts/format";
+import { formatDuration } from "@/lib/workouts/calc";
+import { pluralize, sessionSummaryParts } from "@/lib/workouts/format";
 import { cn } from "@/lib/utils";
 import type { SessionSummaryDTO } from "@/lib/workouts/types";
 
@@ -28,8 +28,17 @@ export interface TrainingWeekDay {
 
 export interface WorkoutHeroProps {
   active: SessionSummaryDTO | null;
-  /** The routine planned for today, with its size when known. */
+  /**
+   * The planned routine to start next today, with its size when known: the
+   * first one not done. With one planned, anything done today ends the plan.
+   */
   todayRoutine: { id: string; name: string; exerciseCount: number | null; setCount: number | null } | null;
+  /** On a day with two planned sessions: which one `todayRoutine` is (1 or 2). */
+  sessionPosition?: 1 | 2 | null;
+  /** On a day with two planned sessions: the other one still to do. */
+  laterRoutineName?: string | null;
+  /** Every routine planned for today, the ones not done first (marked in the picker). */
+  plannedRoutineIds: string[];
   isRestDay: boolean;
   /** Workouts finished today, newest first. */
   doneToday: SessionSummaryDTO[];
@@ -83,7 +92,18 @@ function WeekStrip({ week }: { week: TrainingWeekDay[] }) {
  * workout), done (summary), rest day, or nothing planned (a compact card).
  * Except while a workout is open, any routine can be started from the picker.
  */
-export function WorkoutHero({ active, todayRoutine, isRestDay, doneToday, week, routines, today }: WorkoutHeroProps) {
+export function WorkoutHero({
+  active,
+  todayRoutine,
+  sessionPosition = null,
+  laterRoutineName = null,
+  plannedRoutineIds,
+  isRestDay,
+  doneToday,
+  week,
+  routines,
+  today,
+}: WorkoutHeroProps) {
   const starter = useStartWorkout(active);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const openPicker = () => setIsPickerOpen(true);
@@ -124,6 +144,35 @@ export function WorkoutHero({ active, todayRoutine, isRestDay, doneToday, week, 
         </Button>
       </>
     );
+  } else if (todayRoutine) {
+    const size = [
+      todayRoutine.exerciseCount !== null ? pluralize(todayRoutine.exerciseCount, "exercise") : null,
+      todayRoutine.setCount !== null ? pluralize(todayRoutine.setCount, "set") : null,
+    ].filter(Boolean);
+    body = (
+      <>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className={TITLE}>{todayRoutine.name}</h2>
+          <span className={cn(LABEL, "shrink-0")}>{sessionPosition ? `Session ${sessionPosition} of 2` : "Scheduled"}</span>
+        </div>
+        <p className={cn(SUB, "mt-0.5", laterRoutineName ? "truncate" : "mb-3.5")}>
+          {size.length > 0 ? size.join(" · ") : "Planned for today"}
+        </p>
+        {laterRoutineName && <p className={cn(SUB, "mb-3.5 truncate")}>Then {laterRoutineName}</p>}
+        <Button
+          size="xl"
+          fullWidth
+          isLoading={starter.busyKey === "today" || (starter.isNavigating && !isPickerOpen)}
+          disabled={starter.isBusy}
+          onClick={() => void starter.start({ routineId: todayRoutine.id }, "today")}
+        >
+          Start workout
+        </Button>
+        <button type="button" className={QUIET} aria-haspopup="dialog" disabled={starter.isBusy} onClick={openPicker}>
+          Start a different workout
+        </button>
+      </>
+    );
   } else if (done) {
     body = (
       <>
@@ -133,7 +182,7 @@ export function WorkoutHero({ active, todayRoutine, isRestDay, doneToday, week, 
         </p>
         <h2 className={TITLE}>{done.name}</h2>
         <p className={cn(SUB, "mt-0.5 mb-3.5")}>
-          {formatDurationShort(done.durationSec)} · {pluralize(done.totals.completedSets, "set")}
+          {sessionSummaryParts(done).join(" · ")}
           {done.totals.prCount > 0 && (
             <span className="text-warn"> · {pluralize(done.totals.prCount, "new record")}</span>
           )}
@@ -147,32 +196,6 @@ export function WorkoutHero({ active, todayRoutine, isRestDay, doneToday, week, 
             Start another
           </Button>
         </div>
-      </>
-    );
-  } else if (todayRoutine) {
-    const size = [
-      todayRoutine.exerciseCount !== null ? pluralize(todayRoutine.exerciseCount, "exercise") : null,
-      todayRoutine.setCount !== null ? pluralize(todayRoutine.setCount, "set") : null,
-    ].filter(Boolean);
-    body = (
-      <>
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className={TITLE}>{todayRoutine.name}</h2>
-          <span className={cn(LABEL, "shrink-0")}>Scheduled</span>
-        </div>
-        <p className={cn(SUB, "mt-0.5 mb-3.5")}>{size.length > 0 ? size.join(" · ") : "Planned for today"}</p>
-        <Button
-          size="xl"
-          fullWidth
-          isLoading={starter.busyKey === "today" || (starter.isNavigating && !isPickerOpen)}
-          disabled={starter.isBusy}
-          onClick={() => void starter.start({ routineId: todayRoutine.id }, "today")}
-        >
-          Start workout
-        </Button>
-        <button type="button" className={QUIET} aria-haspopup="dialog" disabled={starter.isBusy} onClick={openPicker}>
-          Start a different workout
-        </button>
       </>
     );
   } else {
@@ -202,7 +225,7 @@ export function WorkoutHero({ active, todayRoutine, isRestDay, doneToday, week, 
     <Surface
       as="section"
       aria-label="Today's workout"
-      className={cn(compact && !showWeek && "py-3.5", !compact && !active && !done && "pb-1.5")}
+      className={cn(compact && !showWeek && "py-3.5", !compact && !active && (Boolean(todayRoutine) || !done) && "pb-1.5")}
     >
       {showWeek && <WeekStrip week={week} />}
       {body}
@@ -211,7 +234,7 @@ export function WorkoutHero({ active, todayRoutine, isRestDay, doneToday, week, 
           isOpen={isPickerOpen}
           onClose={() => setIsPickerOpen(false)}
           routines={routines}
-          plannedRoutineId={todayRoutine?.id ?? null}
+          plannedRoutineIds={plannedRoutineIds}
           today={today}
           starter={starter}
         />

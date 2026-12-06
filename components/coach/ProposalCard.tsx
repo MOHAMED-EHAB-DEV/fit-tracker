@@ -1,12 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, Droplets, Footprints, Scale, Sparkles, UtensilsCrossed, X, AlertCircle, Pencil } from "lucide-react";
+import { Bike, Check, Droplets, Footprints, Scale, Sparkles, UtensilsCrossed, X, AlertCircle, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { addDays, formatDateString } from "@/lib/time";
 import { describeProposal } from "@/lib/assistant/proposals";
 import { logProposalSchema, LOG_LIMITS } from "@/lib/validation/assistant";
 import { MEAL_TYPES, type LogProposal, type MealTypeId } from "@/lib/assistant/types";
+import { ACTIVITIES, type ActivityKey } from "@/lib/workouts/activities";
+import { CARDIO_LIMITS } from "@/lib/workouts/cardio-limits";
 import type { ProposalState } from "@/lib/assistant/chat-storage";
 import { Input } from "@/components/ui/Input";
 import { Select, type SelectOption } from "@/components/ui/Select";
@@ -20,8 +22,9 @@ const MEAL_TYPE_LABEL: Record<MealTypeId, string> = {
   post_workout: "Post-workout",
 };
 
-const KIND_ICON = { meal: UtensilsCrossed, water: Droplets, steps: Footprints, weight: Scale } as const;
-const KIND_LABEL = { meal: "Meal", water: "Water", steps: "Steps (day total)", weight: "Body weight" } as const;
+const KIND_ICON = { meal: UtensilsCrossed, water: Droplets, steps: Footprints, weight: Scale, cardio: Bike } as const;
+const KIND_LABEL = { meal: "Meal", water: "Water", steps: "Steps (day total)", weight: "Body weight", cardio: "Cardio" } as const;
+const ACTIVITY_OPTIONS: SelectOption<ActivityKey>[] = ACTIVITIES.map((activity) => ({ value: activity.key, label: activity.label }));
 
 interface ProposalCardProps {
   state: ProposalState;
@@ -66,6 +69,40 @@ function NumberField({
       step={step}
       value={Number.isFinite(value) ? value : ""}
       onChange={(e) => onChange(e.target.value === "" ? NaN : Number(e.target.value))}
+    />
+  );
+}
+
+/** A number the user may leave empty (empty is null, not zero). */
+function OptionalNumberField({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number | null;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number | null) => void;
+}) {
+  return (
+    <Input
+      id={id}
+      label={label}
+      size="sm"
+      type="number"
+      inputMode="decimal"
+      min={min}
+      max={max}
+      step={step}
+      value={value != null && Number.isFinite(value) ? value : ""}
+      onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
     />
   );
 }
@@ -152,6 +189,31 @@ export function ProposalCard({ state, today, onChange, onConfirm, onDismiss }: P
           )}
           {proposal.kind === "steps" && (
             <NumberField id={`${ids}-steps`} label="Steps for the day" value={proposal.count} min={0} max={LOG_LIMITS.steps} step={100} onChange={(v) => set({ count: v })} />
+          )}
+          {proposal.kind === "cardio" && (
+            <>
+              <Select<ActivityKey>
+                id={`${ids}-activity`}
+                label="Activity"
+                size="sm"
+                options={ACTIVITY_OPTIONS}
+                value={proposal.activity}
+                onChange={(activity) => set({ activity })}
+                className="col-span-2"
+              />
+              <NumberField id={`${ids}-min`} label="Time (min)" value={proposal.minutes} min={1} max={LOG_LIMITS.cardioMinutes} step={1} onChange={(v) => set({ minutes: v })} />
+              <OptionalNumberField id={`${ids}-km`} label="Distance (km)" value={proposal.distanceKm} min={0} max={LOG_LIMITS.distanceKm} step={0.1} onChange={(v) => set({ distanceKm: v })} />
+              <OptionalNumberField id={`${ids}-effort`} label="Effort (1–10)" value={proposal.effort} min={1} max={10} step={0.5} onChange={(v) => set({ effort: v })} />
+              <OptionalNumberField
+                id={`${ids}-hr`}
+                label="Average heart rate"
+                value={proposal.avgHr}
+                min={CARDIO_LIMITS.heartRate.min}
+                max={CARDIO_LIMITS.heartRate.max}
+                step={1}
+                onChange={(v) => set({ avgHr: v })}
+              />
+            </>
           )}
           {proposal.kind === "weight" && (
             <>

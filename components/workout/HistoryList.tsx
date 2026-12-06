@@ -12,8 +12,7 @@ import { useUser } from "@/context/UserContext";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatVolume } from "@/lib/fitness/units";
 import { formatDateString } from "@/lib/time";
-import { formatDurationShort } from "@/lib/workouts/calc";
-import { muscleGroupSummary, pluralize } from "@/lib/workouts/format";
+import { muscleGroupSummary, pluralize, sessionSummaryParts } from "@/lib/workouts/format";
 import type { SessionSummaryDTO } from "@/lib/workouts/types";
 import { cn } from "@/lib/utils";
 
@@ -92,11 +91,8 @@ export function HistoryList({ initialSessions, initialCursor }: HistoryListProps
           <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
             {month.items.map((session) => {
               const groups = muscleGroupSummary(session.muscleGroups);
-              const details = [
-                formatDurationShort(session.durationSec),
-                pluralize(session.totals.completedSets, "set"),
-                session.totals.volumeKg > 0 ? formatVolume(session.totals.volumeKg, weightUnit) : null,
-              ].filter(Boolean);
+              // A gym workout reads as before; a ride shows its distance instead of a set count.
+              const details = sessionSummaryParts(session, (volumeKg) => formatVolume(volumeKg, weightUnit));
               return (
                 <li key={session.id}>
                   <Link

@@ -1,4 +1,5 @@
 import type { DataContextSummary } from "@/types/gemini";
+import type { ActivityKey } from "@/lib/workouts/activities";
 
 export const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack", "pre_workout", "post_workout"] as const;
 export type MealTypeId = (typeof MEAL_TYPES)[number];
@@ -63,7 +64,20 @@ export interface WeightProposal extends ProposalBase {
   unit: "kg" | "lbs";
 }
 
-export type LogProposal = MealProposal | WaterProposal | StepsProposal | WeightProposal;
+export interface CardioProposal extends ProposalBase {
+  kind: "cardio";
+  activity: ActivityKey;
+  /** Whole minutes. */
+  minutes: number;
+  /** Kilometres, or null when the user gave none. */
+  distanceKm: number | null;
+  /** Effort 1 to 10 in halves, or null when the user gave none. */
+  effort: number | null;
+  /** Average heart rate in bpm, or null when the user gave none. */
+  avgHr: number | null;
+}
+
+export type LogProposal = MealProposal | WaterProposal | StepsProposal | WeightProposal | CardioProposal;
 
 export interface ChatResponseBody {
   reply: string;

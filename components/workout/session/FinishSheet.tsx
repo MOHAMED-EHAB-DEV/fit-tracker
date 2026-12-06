@@ -5,10 +5,22 @@ import { AlertCircle, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
 import { SuggestedCard } from "@/components/ui/SuggestedCard";
+import { EffortPicker } from "@/components/workout/cardio/EffortPicker";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatVolume, type WeightUnit } from "@/lib/fitness/units";
 import { formatDurationShort } from "@/lib/workouts/calc";
-import { PR_KIND_LABELS, describeRoutineSet, describeSet, describeSetWithUnit, pluralize } from "@/lib/workouts/format";
+import { cardioSpeedSums } from "@/lib/workouts/totals";
+import {
+  PR_KIND_LABELS,
+  describeRoutineSet,
+  describeSet,
+  describeSetWithUnit,
+  formatKm,
+  formatSpeed,
+  isCardioOnly,
+  pluralize,
+  shownDurationSec,
+} from "@/lib/workouts/format";
 import type { PrKind, RoutineDTO, SessionDTO } from "@/lib/workouts/types";
 
 export interface FinishedRecord {
@@ -17,6 +29,7 @@ export interface FinishedRecord {
   weightKg: number | null;
   reps: number | null;
   durationSec: number | null;
+  distanceM?: number | null;
   unit: "kg" | "lbs";
 }
 
@@ -46,6 +59,16 @@ interface RoutineChange {
   name: string;
   before: string;
   after: string;
+  /** Cardio: the name above the numbers, which are too long to share its line. */
+  stacked?: boolean;
+}
+
+/** A cardio target as the suggestion compares it: whole minutes and distance (the update never changes the zone). */
+function cardioTargetText(durationSec: number | null | undefined, distanceM: number | null | undefined): string {
+  const parts = [durationSec ? `${Math.round(durationSec / 60)} min` : null, distanceM ? formatKm(distanceM) : null].filter(
+    (part): part is string => Boolean(part)
+  );
+  return parts.length > 0 ? parts.join(" · ") : "No target";
 }
 
 /** The heaviest (else the first) working set of each exercise, as text. */
@@ -64,9 +87,21 @@ function routineChanges(routine: RoutineDTO, session: SessionDTO): RoutineChange
   for (const exercise of routine.exercises) {
     const done = session.exercises.find((item) => item.exerciseId === exercise.exerciseId);
     if (!done) continue;
-    const after = topSetText(done.sets, exercise.unit);
     const firstWorking = exercise.sets.find((set) => set.type !== "warmup") ?? exercise.sets[0];
-    const before = firstWorking ? describeRoutineSet(firstWorking, exercise.unit) : "No target";
+    if (exercise.trackingType === "cardio") {
+      // What the update copies: the first logged working set's time and distance into the first working target.
+      const first = done.sets.find((set) => set.type !== "warmup" && (set.done ?? true));
+      if (!first || !firstWorking) continue;
+      const before = cardioTargetText(firstWorking.targetDurationSec, firstWorking.targetDistanceM);
+      const after = cardioTargetText(
+        first.durationSec ?? firstWorking.targetDurationSec,
+        first.distanceM != null && first.distanceM > 0 ? first.distanceM : firstWorking.targetDistanceM
+      );
+      if (after !== before) changes.push({ name: exercise.name, before, after, stacked: true });
+      continue;
+    }
+    const after = topSetText(done.sets, exercise.unit);
+    const before = firstWorking ? describeRoutineSet(firstWorking, exercise.unit, exercise.trackingType) : "No target";
     if (after && after !== before) changes.push({ name: exercise.name, before, after });
   }
   return changes;
@@ -108,6 +143,10 @@ export function FinishSheet({
   const [suggestion, setSuggestion] = useState<"suggested" | "applied" | "dismissed">("suggested");
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
+  // The saved session as last returned (the effort row saves it again).
+  const [saved, setSaved] = useState<{ from: SessionDTO; session: SessionDTO } | null>(null);
+  const [effortError, setEffortError] = useState<string | null>(null);
+  const [isSavingEffort, setIsSavingEffort] = useState(false);
   const routineId = result?.session.routineId ?? null;
 
   // What updating the routine would change: its targets next to today's top sets.
@@ -142,19 +181,66 @@ export function FinishSheet({
 
   const unticked = setsTotal - setsDone;
 
+  // A session with cardio asks how hard it was: the effort behind its load.
+  const saveEffort = async (base: SessionDTO, effort: number | null) => {
+    setIsSavingEffort(true);
+    setEffortError(null);
+    try {
+      const data = await api<{ session: SessionDTO }>(`/api/sessions/${base.id}`, {
+        method: "PATCH",
+        body: { version: base.version, effort },
+      });
+      setSaved({ from: result?.session ?? base, session: data.session });
+    } catch (err) {
+      setEffortError(errorMessage(err, "The effort could not be saved."));
+    } finally {
+      setIsSavingEffort(false);
+    }
+  };
+
   if (result) {
-    const totals = result.session.totals;
+    const session = saved && saved.from === result.session ? saved.session : result.session;
+    const totals = session.totals;
+    const hasCardio = session.exercises.some((exercise) => exercise.trackingType === "cardio");
+    const cardioOnly = hasCardio && isCardioOnly(session.exercises.map((exercise) => exercise.trackingType));
+    const distanceM = totals.distanceM ?? 0;
+    const pace = cardioSpeedSums(session.exercises);
+    const speed = formatSpeed(pace.distanceM, pace.cardioSec);
     // One primary action at a time: while the suggestion waits, Done steps back.
     const suggestionPending = Boolean(routineId && suggestion === "suggested" && changes && changes.length > 0);
     return (
       <Sheet isOpen={isOpen} onClose={onDone} title="Workout saved" description={result.session.name} showCloseButton={false} closeOnBackdropClick={false}>
         <div className="space-y-4">
           <dl className="grid grid-cols-2 divide-line overflow-hidden rounded-control border border-line bg-surface [&>div:nth-child(2n)]:border-s [&>div:nth-child(n+3)]:border-t [&>div]:border-line">
-            <StatCell label="Time" value={formatDurationShort(result.session.durationSec)} />
-            <StatCell label="Sets" value={totals.completedSets} />
-            <StatCell label="Volume" value={formatVolume(totals.volumeKg, weightUnit)} />
+            <StatCell label="Time" value={formatDurationShort(shownDurationSec(session.durationSec, totals.cardioSec))} />
+            {!cardioOnly && <StatCell label="Sets" value={totals.completedSets} />}
+            {/* A gym workout keeps its volume cell; with cardio in it, a zero volume is left out. */}
+            {(!hasCardio || totals.volumeKg > 0) && <StatCell label="Volume" value={formatVolume(totals.volumeKg, weightUnit)} />}
+            {distanceM > 0 && <StatCell label="Distance" value={formatKm(distanceM)} />}
+            {speed && <StatCell label="Average speed" value={`${speed.value} ${speed.unit}`} />}
             <StatCell label="Active calories" value={`${totals.calories} kcal`} />
           </dl>
+
+          {hasCardio && (
+            <section aria-label="Effort" className="space-y-1.5">
+              <EffortPicker
+                label="How hard was it?"
+                value={session.effort ?? null}
+                disabled={isSavingEffort}
+                onChange={(value) => void saveEffort(session, value)}
+              />
+              {totals.load != null && (
+                <p className="text-[13px] leading-[18px] text-ink-2">
+                  Load <span className="font-mono tabular-nums text-ink">{totals.load}</span> (minutes × effort)
+                </p>
+              )}
+              {effortError && (
+                <p role="alert" className="text-xs text-danger">
+                  {effortError}
+                </p>
+              )}
+            </section>
+          )}
 
           {result.records.length > 0 ? (
             <section aria-label="Personal records" className="space-y-2">
@@ -167,7 +253,7 @@ export function FinishSheet({
                   <li key={index} className="px-3 py-2.5">
                     <p className="text-sm font-medium text-ink">{record.exerciseName}</p>
                     <p className="font-mono text-xs tabular-nums text-ink-2">
-                      {describeSet({ ...record, distanceM: null }, record.unit)} ·{" "}
+                      {describeSet({ ...record, distanceM: record.distanceM ?? null }, record.unit)} ·{" "}
                       <span className="font-sans">{record.kinds.map((kind) => PR_KIND_LABELS[kind]).join(", ")}</span>
                     </p>
                   </li>
@@ -193,14 +279,23 @@ export function FinishSheet({
             >
               <p className="mb-1.5 text-sm font-medium text-ink">Make today&apos;s numbers the targets for next time</p>
               <ul className="space-y-1">
-                {changes.slice(0, 5).map((change) => (
-                  <li key={change.name} className="flex justify-between gap-3 text-xs">
-                    <span className="truncate text-ink-2">{change.name}</span>
-                    <span className="shrink-0 font-mono tabular-nums text-ink-3">
-                      {change.before} → <span className="text-ink">{change.after}</span>
-                    </span>
-                  </li>
-                ))}
+                {changes.slice(0, 5).map((change) =>
+                  change.stacked ? (
+                    <li key={change.name} className="text-xs">
+                      <span className="block truncate text-ink-2">{change.name}</span>
+                      <span className="block font-mono tabular-nums text-ink-3">
+                        {change.before} → <span className="text-ink">{change.after}</span>
+                      </span>
+                    </li>
+                  ) : (
+                    <li key={change.name} className="flex justify-between gap-3 text-xs">
+                      <span className="truncate text-ink-2">{change.name}</span>
+                      <span className="shrink-0 font-mono tabular-nums text-ink-3">
+                        {change.before} → <span className="text-ink">{change.after}</span>
+                      </span>
+                    </li>
+                  )
+                )}
               </ul>
               {applyError && (
                 <p role="alert" className="mt-2 text-xs text-danger">

@@ -2,6 +2,8 @@ import { addDays, isValidDateString } from "@/lib/time";
 import { roundTo, toKg, type WeightUnit } from "@/lib/fitness/units";
 import { LOG_LIMITS } from "@/lib/validation/assistant";
 import { MEAL_TYPES, type LogProposal, type MealTypeId } from "@/lib/assistant/types";
+import { activityOf, isActivityKey } from "@/lib/workouts/activities";
+import { CARDIO_LIMITS, isEffortValue } from "@/lib/workouts/cardio-limits";
 
 /**
  * Turns what the model extracted from a chat message into log proposals the
@@ -36,6 +38,11 @@ export interface RawLogItem {
   steps?: unknown;
   weight?: unknown;
   weightUnit?: unknown;
+  activity?: unknown;
+  durationMin?: unknown;
+  distanceKm?: unknown;
+  effort?: unknown;
+  avgHr?: unknown;
 }
 
 const QUESTION_START =
@@ -142,6 +149,24 @@ export function normalizeProposals(raw: unknown, context: NormalizeContext): Log
         proposals.push({ kind: "weight", id: context.makeId(), date, weight: roundTo(value, 1), unit });
         break;
       }
+      case "cardio": {
+        // The time is required; distance, effort and heart rate only when the user gave them.
+        const minutes = amount(item.durationMin, LOG_LIMITS.cardioMinutes, 0);
+        if (!minutes || minutes < 1) continue;
+        const activity = isActivityKey(item.activity) ? item.activity : "other";
+        const distanceKm =
+          item.distanceKm === undefined || item.distanceKm === null ? null : amount(item.distanceKm, LOG_LIMITS.distanceKm, 2);
+        const effortNumber = finiteNumber(item.effort);
+        const halves = effortNumber === null ? null : Math.round(effortNumber * 2) / 2;
+        const effort = halves !== null && isEffortValue(halves) ? halves : null;
+        const hrNumber = finiteNumber(item.avgHr);
+        const avgHr =
+          hrNumber !== null && hrNumber >= CARDIO_LIMITS.heartRate.min && hrNumber <= CARDIO_LIMITS.heartRate.max
+            ? Math.round(hrNumber)
+            : null;
+        proposals.push({ kind: "cardio", id: context.makeId(), date, activity, minutes, distanceKm: distanceKm || null, effort, avgHr });
+        break;
+      }
       default:
         break;
     }
@@ -161,5 +186,15 @@ export function describeProposal(proposal: LogProposal): string {
       return `${proposal.count.toLocaleString("en-US")} steps`;
     case "weight":
       return `Weight ${proposal.weight} ${proposal.unit}`;
+    case "cardio":
+      return [
+        activityOf(proposal.activity)?.label ?? "Cardio",
+        `${proposal.minutes} min`,
+        proposal.distanceKm ? `${proposal.distanceKm} km` : null,
+        proposal.effort != null ? `effort ${proposal.effort}` : null,
+        proposal.avgHr != null ? `${proposal.avgHr} bpm` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
   }
 }

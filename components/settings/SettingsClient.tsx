@@ -14,7 +14,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import { HINT, META } from "@/components/ui/Metric";
+import { HINT, META, ROW_LABEL } from "@/components/ui/Metric";
 import { AppearanceSetting } from "@/components/settings/AppearanceSetting";
 import { useUser, type ClientUser } from "@/context/UserContext";
 import { useIsNativeApp } from "@/hooks/useIsNativeApp";
@@ -24,6 +24,7 @@ import { logout } from "@/lib/client/logout";
 import { automaticTargets } from "@/lib/fitness/targets";
 import { cmToInches, fromKg, inchesToCm, normalizeWeightUnit, toKg, type WeightUnit } from "@/lib/fitness/units";
 import { profileLimitProblem, type ProfileLimitKey } from "@/lib/users/limits";
+import { ZONES, ZONE_NAMES, effectiveMaxHr, estimateMaxHr, heartRateZones, powerZones } from "@/lib/training/zones";
 import { THEME_OPTIONS } from "@/lib/ui/theme";
 import {
   detectDeviceTimeZone,
@@ -58,13 +59,15 @@ interface FormState {
   targetFiberG: number | null;
   stepGoal: number | null;
   waterGoalMl: number | null;
+  maxHr: number | null;
+  ftpW: number | null;
   restTimerDefaultSec: number;
   weightUnit: WeightUnit;
   timezone: string;
   weekStartDay: WeekdayKey;
 }
 
-type SheetKey = "about" | "goal" | "targets" | "daily" | "appearance" | "units" | "timezone" | "week" | "rest" | "ai" | "name";
+type SheetKey = "about" | "goal" | "targets" | "daily" | "heart" | "appearance" | "units" | "timezone" | "week" | "rest" | "ai" | "name";
 type Errors = Partial<Record<keyof FormState | "key", string>>;
 
 const ACTIVITY_OPTIONS: Array<{ value: ActivityLevel; label: string }> = [
@@ -112,6 +115,8 @@ function fromUser(user: ClientUser | null): FormState {
     targetFiberG: profile?.targetFiberG ?? null,
     stepGoal: preferences?.stepGoal ?? null,
     waterGoalMl: preferences?.waterGoalMl ?? null,
+    maxHr: profile?.maxHr ?? null,
+    ftpW: profile?.ftpW ?? null,
     restTimerDefaultSec: preferences?.restTimerDefaultSec ?? 90,
     weightUnit: normalizeWeightUnit(preferences?.weightUnit),
     timezone: resolveTimeZone(preferences?.timezone),
@@ -146,6 +151,27 @@ function restLabel(seconds: number): string {
   if (seconds === 0) return "Off";
   if (seconds < 60) return `${seconds} seconds`;
   return `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ""}`;
+}
+
+/** One zone's range ("up to 113", "114–132", "263+"): the numbers in mono, the words and unit in the body font. */
+function ZoneRange({ min, max, unit }: { min: number | null; max: number | null; unit: string }) {
+  const number = "font-mono tabular-nums text-ink";
+  return (
+    <span className="block whitespace-nowrap">
+      {min == null && max != null ? (
+        <>
+          up to <span className={number}>{max}</span>
+        </>
+      ) : max == null && min != null ? (
+        <span className={number}>{min}+</span>
+      ) : (
+        <span className={number}>
+          {min}–{max}
+        </span>
+      )}{" "}
+      {unit}
+    </span>
+  );
 }
 
 function ageFrom(form: FormState, today: string): number | null {
@@ -277,6 +303,8 @@ export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}
   };
   // The guide's "Add your own AI key" link ("/settings?sheet=ai-features").
   useSheetParam("ai-features", () => openSheet("ai"));
+  // The guide's "Set your heart-rate zones" link ("/settings?sheet=heart-rate").
+  useSheetParam("heart-rate", () => openSheet("heart"));
 
   // Show or hide the getting-started guide on Today.
   const [isGuideHidden, setIsGuideHidden] = useState(guideHidden);
@@ -328,6 +356,10 @@ export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}
       limit("stepGoal", "stepGoal");
       limit("waterGoalMl", "waterGoalMl");
     }
+    if (key === "heart") {
+      limit("maxHr", "maxHr");
+      limit("ftpW", "ftpW");
+    }
     if (key === "name" && !draft.name.trim()) next.name = "Enter your name.";
     if (key === "ai" && newKey.trim() && !/^[A-Za-z0-9_-]{10,200}$/.test(newKey.trim())) {
       next.key = "That does not look like a Gemini API key. Paste the whole key.";
@@ -373,6 +405,15 @@ export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}
         };
       case "daily":
         return { ...base, preferences: { stepGoal: draft.stepGoal, waterGoalMl: draft.waterGoalMl } };
+      case "heart":
+        // A key is sent when it has a value or had one (null clears it): a profile that never had them stays without them.
+        return {
+          ...base,
+          fitnessProfile: {
+            ...(draft.maxHr != null || current.maxHr != null ? { maxHr: draft.maxHr } : {}),
+            ...(draft.ftpW != null || current.ftpW != null ? { ftpW: draft.ftpW } : {}),
+          },
+        };
       case "units":
         return { ...base, preferences: { weightUnit: draft.weightUnit } };
       case "timezone":
@@ -478,6 +519,15 @@ export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}
     [current.stepGoal != null ? `${current.stepGoal.toLocaleString("en-US")} steps` : null, current.waterGoalMl != null ? `${current.waterGoalMl / 1000} L` : null]
       .filter(Boolean)
       .join(" · ") || "No goals";
+  const heartNow = effectiveMaxHr({ maxHr: current.maxHr, age });
+  // Short enough for the row at 375 px; the sheet shows the estimate's number.
+  const heartSummary =
+    [
+      heartNow.value != null ? (heartNow.estimated ? "Estimated" : `${heartNow.value} bpm`) : null,
+      current.ftpW != null ? `${current.ftpW} W` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Not set";
 
   // ----- Sheets -----
   const heightInches = draft.heightCm == null ? null : cmToInches(draft.heightCm, 1);
@@ -518,6 +568,7 @@ export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}
     units: "Units",
     timezone: "Time zone",
     week: "Week starts on",
+    heart: "Heart rate and power",
     rest: "Rest timer",
     ai: "AI features",
     name: "Name",
@@ -692,6 +743,77 @@ export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}
             </div>
           </div>
         );
+      case "heart": {
+        const draftAge = ageFrom(draft, today);
+        const estimate = estimateMaxHr(draftAge);
+        // Zones only from values inside the limits, so a half-typed number draws nothing.
+        const maxHrOk = draft.maxHr == null || !profileLimitProblem("maxHr", draft.maxHr, unit);
+        const ftpOk = draft.ftpW != null && !profileLimitProblem("ftpW", draft.ftpW, unit);
+        const maxHr = effectiveMaxHr({ maxHr: draft.maxHr, age: draftAge });
+        const heartZones = maxHrOk && maxHr.value != null ? heartRateZones(maxHr.value) : [];
+        const wattZones = ftpOk && draft.ftpW != null ? powerZones(draft.ftpW) : [];
+        return (
+          <div className="space-y-4">
+            <div>
+              <FieldLabel>Maximum heart rate</FieldLabel>
+              <NumberField
+                label="Maximum heart rate in beats per minute"
+                value={draft.maxHr}
+                onChange={(value) => set("maxHr", value)}
+                suffix="bpm"
+                placeholder={estimate != null ? String(estimate) : "–"}
+                errorMessage={errors.maxHr}
+              />
+              {!errors.maxHr && (
+                <p className={cn("mt-1.5", HINT)}>
+                  {draft.maxHr != null
+                    ? draft.maxHr === estimate
+                      ? "The estimate from your age (208 − 0.7 × age). Change it if you know your own."
+                      : "Your own value."
+                    : estimate != null
+                      ? `Estimated from your age: ${estimate} bpm (208 − 0.7 × age). Use your own if you know it.`
+                      : "Add your date of birth in About you to estimate it, or enter your own."}
+                </p>
+              )}
+              {estimate != null && draft.maxHr !== estimate && (
+                <Button variant="secondary" size="comfy" className="mt-2" onClick={() => set("maxHr", estimate)}>
+                  Estimate from my age
+                </Button>
+              )}
+            </div>
+            <div>
+              <FieldLabel>FTP (optional)</FieldLabel>
+              <NumberField label="FTP in watts" value={draft.ftpW} onChange={(value) => set("ftpW", value)} suffix="W" placeholder="–" errorMessage={errors.ftpW} />
+              {!errors.ftpW && <p className={cn("mt-1.5", HINT)}>The power you can hold for about an hour, from a test or your bike computer. Never estimated.</p>}
+            </div>
+            {(heartZones.length > 0 || wattZones.length > 0) && (
+              <section aria-labelledby="settings-zones-title">
+                <h3 id="settings-zones-title" className="mb-1.5 text-[13px] font-medium text-ink-2">
+                  Your zones{heartZones.length > 0 && maxHr.estimated ? " (heart rate from the estimate)" : ""}
+                </h3>
+                <ul className="divide-y divide-line overflow-hidden rounded-control border border-line">
+                  {ZONES.map((zone, index) => {
+                    const heart = heartZones[index];
+                    const watts = wattZones[index];
+                    return (
+                      <li key={zone} className="flex min-h-13 items-center justify-between gap-3 px-4 py-1.5">
+                        <span className={ROW_LABEL}>
+                          Zone {zone} · {ZONE_NAMES[zone]}
+                        </span>
+                        <span className="text-end text-sm text-ink-2">
+                          {heart && <ZoneRange min={heart.min} max={heart.max} unit="bpm" />}
+                          {watts && <ZoneRange min={watts.min} max={watts.max} unit="W" />}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className={cn("mt-1.5", HINT)}>Zones are a training guide, not medical advice.</p>
+              </section>
+            )}
+          </div>
+        );
+      }
       case "appearance":
         return (
           <div className="space-y-2">
@@ -814,6 +936,7 @@ export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}
         <SettingRow label="Goal" value={goalSummary} onClick={() => openSheet("goal")} />
         <SettingRow label="Daily targets" value={targetsSummary} onClick={() => openSheet("targets")} />
         <SettingRow label="Steps and water" value={dailySummary} onClick={() => openSheet("daily")} />
+        <SettingRow label="Heart rate and power" value={heartSummary} onClick={() => openSheet("heart")} />
       </SettingGroup>
 
       <SettingGroup title="Preferences">

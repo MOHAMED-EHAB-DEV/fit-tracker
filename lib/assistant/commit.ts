@@ -7,12 +7,14 @@ import BodyComp from "@/lib/db/models/BodyComp";
 import AssistantCommit from "@/lib/assistant/commit-model";
 import { recomputeDay } from "@/lib/fitness/daily-log";
 import { getTodayDateString } from "@/lib/fitness/timezone";
-import { toKg } from "@/lib/fitness/units";
+import { toKg, type WeightUnit } from "@/lib/fitness/units";
 import { zonedTimeToUtc } from "@/lib/time";
 import { updateUserProfile } from "@/lib/users/profile";
 import { badRequest, conflict } from "@/lib/api/errors";
 import { describeProposal, resolveLogDate } from "@/lib/assistant/proposals";
 import { LOG_LIMITS, type CommitRequest } from "@/lib/validation/assistant";
+import { cardioLogSchema } from "@/lib/validation/workouts";
+import { logCardioSession } from "@/lib/workouts/sessions";
 import type { CommitResponseBody } from "@/lib/assistant/types";
 
 /**
@@ -60,7 +62,9 @@ async function claim(userId: string, commitId: string, kind: CommitRequest["prop
 export async function commitProposal(
   userId: string,
   timeZone: string,
-  input: CommitRequest
+  input: CommitRequest,
+  /** Only labels a logged cardio exercise, as for any workout. */
+  weightUnit: WeightUnit = "kg"
 ): Promise<CommitResponseBody> {
   await getDb();
   const proposal = input.proposal;
@@ -174,6 +178,23 @@ export async function commitProposal(
         weight: { $ne: null },
       });
       if (!newer) await updateUserProfile(userId, { fitnessProfile: { weightKg } });
+      break;
+    }
+
+    case "cardio": {
+      // A finished session, written as the cardio form writes it: today it ends now, an earlier
+      // day at local noon (so even 12 hours stay on that day). The reserved id makes a retry
+      // find the session instead of adding a second.
+      const parsed = cardioLogSchema.safeParse({
+        activity: proposal.activity,
+        endedAt: loggedAtFor(date, today, timeZone).toISOString(),
+        durationSec: proposal.minutes * 60,
+        ...(proposal.distanceKm ? { distanceM: Math.round(proposal.distanceKm * 1000) } : {}),
+        effort: proposal.effort,
+        avgHr: proposal.avgHr,
+      });
+      if (!parsed.success) throw badRequest("Those cardio numbers are outside the supported range.");
+      await logCardioSession({ userId, timezone: timeZone, weightUnit }, parsed.data, { source: "coach", sessionId: targetId });
       break;
     }
   }

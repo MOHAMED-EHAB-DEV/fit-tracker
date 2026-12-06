@@ -24,6 +24,7 @@ import {
   type GuideVia,
 } from "@/lib/guide/steps";
 import type { GuidePatch } from "@/lib/validation/guide";
+import { storedRoutineIds } from "@/lib/workouts/week-plan";
 
 /**
  * Evaluates the getting-started guide for one user, lazily: the account's
@@ -37,7 +38,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const LEGACY_SEEDED_REST_NAMES = new Set(["rest & active recovery", "rest / active recovery"]);
 
 const USER_FIELDS =
-  "createdAt isProfileComplete fitnessProfile.weightKg fitnessProfile.heightCm fitnessProfile.sex weeklyRoutine guide";
+  "createdAt isProfileComplete fitnessProfile.weightKg fitnessProfile.heightCm fitnessProfile.sex fitnessProfile.maxHr weeklyRoutine guide";
 
 type GuideUser = Pick<IUser, "isProfileComplete" | "fitnessProfile" | "weeklyRoutine" | "guide" | "createdAt"> & {
   _id: mongoose.Types.ObjectId;
@@ -70,10 +71,15 @@ export const GUIDE_DETECTORS: Record<GuideDataStepId, Detector> = {
   "week-plan": async ({ user }) =>
     (user.weeklyRoutine || []).some(
       (day) =>
-        Boolean(day.routineId) ||
+        // Either shape: `routineIds` (two sessions a day) or the older single `routineId`.
+        storedRoutineIds(day).length > 0 ||
         (day.isRestDay === true && !LEGACY_SEEDED_REST_NAMES.has((day.workoutName || "").trim().toLowerCase()))
     ),
   workout: ({ userId }) => exists(WorkoutSession.exists({ userId, status: "completed" })),
+  // Only logged sets are kept in a finished session, so a cardio exercise in one was done.
+  cardio: ({ userId }) =>
+    exists(WorkoutSession.exists({ userId, status: "completed", "exercises.trackingType": "cardio" })),
+  zones: async ({ user }) => typeof user.fitnessProfile?.maxHr === "number" && user.fitnessProfile.maxHr > 0,
   habit: ({ userId }) => exists(Habit.exists({ userId })),
   event: ({ userId }) => exists(PlannedEvent.exists({ userId })),
   checkin: ({ userId }) =>

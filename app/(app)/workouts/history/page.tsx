@@ -41,6 +41,8 @@ export default async function WorkoutHistoryPage() {
           <WeekInsights
             setsByMuscleGroup={week.setsByMuscleGroup}
             volumeKg={week.volumeKg}
+            cardioSec={week.cardioSec}
+            distanceM={week.distanceM}
             workoutCount={week.sessions.length}
             recentRecords={recentRecords}
             unit={session.weightUnit}
