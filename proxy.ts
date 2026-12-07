@@ -14,8 +14,11 @@ import { SESSION_COOKIE_NAME, setTokenCookie } from "@/lib/auth/cookies";
 const PUBLIC_API_PREFIXES = ["/api/auth/"];
 /** Shown only to signed-out visitors (a signed-in one is sent to the app). */
 const AUTH_PAGES = ["/login", "/signup"];
-/** Open to everyone: a reset link must work even where another account is signed in. */
-const PUBLIC_PAGES = ["/forgot-password", "/reset-password"];
+/**
+ * Open to everyone: a reset link must work even where another account is
+ * signed in, and the privacy notice and terms must be readable signed in or out.
+ */
+const PUBLIC_PAGES = ["/forgot-password", "/reset-password", "/privacy", "/terms"];
 /** The landing page's generated share image (/opengraph-image?<hash>). */
 const PUBLIC_PREFIXES = ["/opengraph-image"];
 /** The public landing page. A signed-in visitor goes straight to the app. */

@@ -6,13 +6,24 @@ the owner's go-ahead before work starts. Last reviewed 2026-12-07 (main at
 
 ## Next
 
-### Privacy page
+### Privacy notice and terms: owner approval
 
-The app has no privacy page. GPS recording (2.3.0) already asks for location,
-and Phase 7 needs one for Health Connect. It must cover location, heart rate,
-photos, AI processing (the Coach receives workout totals including average heart
-rate, never routes) and deletion. Its text is the owner's to approve. Whether
-local data-protection law requires more has not been checked.
+`/privacy` and `/terms` were published 2026-12-07, written from the code. They
+are linked from the landing footer, the sign-up form and the Settings footer.
+Still open, all the owner's to decide:
+
+- A full review of the text of both pages.
+- Governing law and a minimum age (the terms only say "old enough to agree where
+  you live"). Whether local data-protection law requires more has not been
+  checked.
+- Whether the shared Gemini key is on a paid or unpaid tier: the privacy notice
+  links to Google's terms instead of stating what Google does with the content.
+- Account deletion is on request through the contact page; there is no
+  self-service delete. A Delete account row in Settings would remove that step.
+- Meal photos are public Cloudinary assets at unguessable addresses (the notice
+  says so); making them private like progress photos would let the notice drop it.
+- Terms: "where possible after a warning" before suspension (section 10) and the
+  ban on using the FitTracker name and logo for other products (section 9).
 
 ### Phase 7 — Heart rate from Health Connect
 
@@ -32,7 +43,7 @@ ride's time window, with no file.
   app is open; by default only 30 days before the first grant are readable.
 - **Privacy activity:** Health Connect requires one (`ACTION_SHOW_PERMISSIONS_RATIONALE`
   before Android 14, `VIEW_PERMISSION_USAGE` with `HEALTH_PERMISSIONS` from 14),
-  which needs the privacy page above.
+  which opens `/privacy`; add a Health Connect section to that page first.
 - **Use:** "Add heart rate" on a ride, beside "Add heart rate from a file", and
   offered after a GPS recording once the watch has synced. Same reduction and
   fields as the file path (`replaceTrackHeartRate` in `lib/tracks/store.ts`).

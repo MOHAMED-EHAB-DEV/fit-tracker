@@ -45,6 +45,8 @@ API. Differences that matter here:
 ```
 app/
   (marketing)/page.tsx   public landing page at /
+  (marketing)/privacy/, terms/   privacy notice and terms (components/marketing/LegalPage.tsx,
+                         facts in lib/marketing/legal.ts)
   (app)/                 signed-in screens: dashboard (Today), workouts/**, nutrition/**,
                          planner, habits, body-comp, coach, settings, widgets, ui-kit (dev only)
   (auth)/                login, signup, forgot-password, reset-password
@@ -235,6 +237,10 @@ Permissions-Policy.
 ## SEO
 
 Only `/` is indexed; everything else is `noindex`. `app/robots.ts` and
-`app/sitemap.ts` list only `/`. JSON-LD (`lib/seo/jsonld.ts`) is built from the
+`app/sitemap.ts` list only `/`. `/privacy` and `/terms` are `noindex, follow`
+and open to everyone (`PUBLIC_PAGES` in `proxy.ts`). Their statements must
+match the code: when a change alters what is collected, sent to a service or
+kept, update `app/(marketing)/privacy/page.tsx` in the same change and bump
+`LEGAL_LAST_UPDATED` (`lib/marketing/legal.ts`). JSON-LD (`lib/seo/jsonld.ts`) is built from the
 visible FAQ and feature titles in `components/marketing/content.tsx`. When the
 landing copy changes, bump `LANDING_LAST_MODIFIED` in `lib/seo/site.ts`.

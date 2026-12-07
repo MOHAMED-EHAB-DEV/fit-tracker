@@ -243,15 +243,21 @@ export function SiteFooter() {
       <div className={cn(CONTAINER, "flex flex-wrap items-center justify-between gap-4")}>
         <Wordmark size={22} className="text-sm" />
         <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-1">
-          <a href="#features" className="inline-flex min-h-11 items-center hover:text-ink">
+          <Link href="/#features" className="inline-flex min-h-11 items-center hover:text-ink">
             Features
-          </a>
-          <a href="#android" className="inline-flex min-h-11 items-center hover:text-ink">
+          </Link>
+          <Link href="/#android" className="inline-flex min-h-11 items-center hover:text-ink">
             Android
-          </a>
-          <a href="#faq" className="inline-flex min-h-11 items-center hover:text-ink">
+          </Link>
+          <Link href="/#faq" className="inline-flex min-h-11 items-center hover:text-ink">
             FAQ
-          </a>
+          </Link>
+          <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-ink">
+            Privacy
+          </Link>
+          <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-ink">
+            Terms
+          </Link>
           <Link href="/login" className="inline-flex min-h-11 items-center hover:text-ink">
             Sign in
           </Link>

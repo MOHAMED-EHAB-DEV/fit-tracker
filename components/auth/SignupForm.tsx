@@ -133,6 +133,18 @@ export function SignupForm() {
         <Button type="submit" size="xl" className="w-full" isLoading={isLoading}>
           Create account
         </Button>
+
+        <p className="text-center text-[13px] leading-[18px] text-ink-2">
+          By creating an account you agree to the{" "}
+          <Link href="/terms" className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-ink">
+            terms of service
+          </Link>{" "}
+          and the{" "}
+          <Link href="/privacy" className="font-medium text-accent underline underline-offset-4 transition-colors hover:text-ink">
+            privacy notice
+          </Link>
+          .
+        </p>
       </form>
     </AuthCard>
   );

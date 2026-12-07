@@ -999,6 +999,12 @@ export function SettingsClient({ guideHidden = false }: SettingsClientProps = {}
               Get the Android app
             </button>
           )}
+          <Link href="/privacy" className={FOOTER_LINK}>
+            Privacy
+          </Link>
+          <Link href="/terms" className={FOOTER_LINK}>
+            Terms
+          </Link>
         </div>
       </footer>
 

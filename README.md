@@ -92,6 +92,7 @@ All names are listed, with comments, in `.env.example`.
 
 - One public, indexed page: the landing page `/` (`app/(marketing)/page.tsx`).
   Everything else is `noindex`; `app/robots.ts` and `app/sitemap.ts` list only it.
+  The privacy notice (`/privacy`) and terms (`/terms`) are public but `noindex`.
 - Its structured data (`lib/seo/jsonld.ts`) is built from the visible FAQ and
   feature titles in `components/marketing/content.tsx`, so they cannot drift.
 - When the landing copy changes, bump `LANDING_LAST_MODIFIED` in

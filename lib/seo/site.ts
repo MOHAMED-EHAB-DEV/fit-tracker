@@ -6,7 +6,7 @@ export const SITE_NAME = "FitTracker";
  * Last real change to the landing page's content (sitemap <lastmod>). Kept by
  * hand: bump it whenever the landing copy changes, never use new Date().
  */
-export const LANDING_LAST_MODIFIED = "2026-11-23";
+export const LANDING_LAST_MODIFIED = "2026-12-07";
 
 /**
  * Search-engine ownership tags for the landing page. On a vercel.app host the

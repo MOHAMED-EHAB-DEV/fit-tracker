@@ -33,8 +33,9 @@ title, the streak chip (Today), the Coach button and the profile menu.
 
 Also: `/coach` (AI chat), `/settings`, `/widgets` (Android), `/onboarding`
 (five steps after sign-up), `/login`, `/signup`, `/forgot-password`,
-`/reset-password`, the admin panel under `/admin`, and the public landing page
-`/` (the only indexed page). `/ui-kit` is a development-only gallery of the
+`/reset-password`, the admin panel under `/admin`, the public landing page
+`/` (the only indexed page), and the public `/privacy` and `/terms` (readable
+signed in or out, not indexed). `/ui-kit` is a development-only gallery of the
 shared components.
 
 ### Training
