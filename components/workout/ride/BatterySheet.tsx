@@ -7,7 +7,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { openNativeAppSettings } from "@/services/webview-bridge";
 
 /**
- * The one screen about battery settings (docs/design/CYCLING.md, Phase 6):
+ * The one screen about battery settings (docs/CARDIO.md, Phase 6):
  * some phones stop background apps, and a recording with them. It opens the
  * app's own settings page, where Battery is one tap away.
  */

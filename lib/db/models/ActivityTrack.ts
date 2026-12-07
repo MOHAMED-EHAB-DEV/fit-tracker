@@ -2,7 +2,7 @@ import mongoose, { Schema, type Model, type Types } from "mongoose";
 import { TRACK_FORMATS, TRACK_SOURCES, type TrackFormat, type TrackSource } from "@/lib/tracks/types";
 
 /**
- * What is kept of a recorded workout (docs/design/CYCLING.md, Phase 5): the
+ * What is kept of a recorded workout (docs/CARDIO.md, Phase 5): the
  * totals, the time in each heart-rate zone, the route's bounds, a packed route
  * of at most 1,000 points and four packed series of at most 600 values
  * (lib/tracks/pack.ts). At most 16 KB a document; about 6 KB for a real ride.

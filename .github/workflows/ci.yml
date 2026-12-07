@@ -48,7 +48,7 @@ jobs:
       - name: Lint
         run: node_modules/.bin/eslint .
 
-      # Screens use the design tokens only (docs/design/README.md); any raw
+      # Screens use the design tokens only (docs/DESIGN-SYSTEM.md); any raw
       # palette class or hex colour in app/ or components/ fails the build.
       - name: Design tokens
         run: node scripts/check-design-tokens.mjs --strict

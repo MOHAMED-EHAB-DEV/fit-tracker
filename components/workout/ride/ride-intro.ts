@@ -1,5 +1,5 @@
 /**
- * "Before your first recording" (docs/design/CYCLING.md, Phase 6): the plan's
+ * "Before your first recording" (docs/CARDIO.md, Phase 6): the plan's
  * draft, word for word, for the owner to review. Every sentence has to stay
  * true of the system; tests/ride.bridge.test.ts compares it with the plan.
  */

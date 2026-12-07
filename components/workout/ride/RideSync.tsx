@@ -16,7 +16,7 @@ const isFinalRefusal = (err: unknown) =>
   err instanceof ApiError && !err.offline && err.status >= 400 && err.status < 500 && ![401, 408, 429].includes(err.status);
 
 /**
- * Sends a recording the rider saved while offline (docs/design/CYCLING.md,
+ * Sends a recording the rider saved while offline (docs/CARDIO.md,
  * Phase 6: "Offline, the recording waits on the phone and is sent at the next
  * opening"): when the app opens, comes back to the front, or the connection
  * returns. Only a recording marked by Save, for the account that recorded it.

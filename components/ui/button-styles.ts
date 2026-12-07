@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 /**
  * "comfy" (44px, 15px text) and "xl" (52px, 16px text) are the larger steps of
- * the simplified screens (docs/design/SIMPLIFY.md); sm / md / lg are unchanged.
+ * the simplified screens (docs/DESIGN-SYSTEM.md); sm / md / lg are unchanged.
  */
 export type ButtonSize = "sm" | "md" | "lg" | "comfy" | "xl";
 

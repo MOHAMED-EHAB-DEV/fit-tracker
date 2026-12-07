@@ -54,7 +54,7 @@ const NO_ANSWER = "The app did not answer. Close it, open it again and try again
 type RideProblem = { message: string; settings: boolean };
 
 /**
- * Record a ride, run or walk with the phone's GPS (docs/design/CYCLING.md,
+ * Record a ride, run or walk with the phone's GPS (docs/CARDIO.md,
  * Phase 6). The Android app records; this screen starts it, shows it and
  * saves it. Only an app whose bridge has every recording function shows
  * Record; the web and older apps say why there is none.

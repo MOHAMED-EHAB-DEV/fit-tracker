@@ -1,5 +1,5 @@
 /**
- * Chart colours and type, from the design tokens (docs/design/README.md,
+ * Chart colours and type, from the design tokens (docs/DESIGN-SYSTEM.md,
  * "Data display").
  *
  * The colours are CSS variable references: SVG fill / stroke / stop-color

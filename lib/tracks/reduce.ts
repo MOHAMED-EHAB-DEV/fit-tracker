@@ -14,7 +14,7 @@ import {
 import type { ActivityKey } from "@/lib/workouts/activities";
 
 /**
- * What is kept of a recording (docs/design/CYCLING.md, Phase 5, shared with
+ * What is kept of a recording (docs/CARDIO.md, Phase 5, shared with
  * the phone's recordings in Phase 6): the totals, a route of at most 1,000
  * points and four series of at most 600 evenly spaced values. Pure: it runs in
  * the browser, so a large file never travels, and in the tests.

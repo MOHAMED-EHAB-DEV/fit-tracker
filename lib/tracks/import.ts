@@ -8,7 +8,7 @@ import { logCardioSession, setSessionHeartRate, trainingProfileOf, type Actor } 
 import type { TrackHeartRateInput, TrackImportInput } from "@/lib/validation/tracks";
 
 /**
- * The two uses of a watch file (docs/design/CYCLING.md, Phase 5): "Import a
+ * The two uses of a watch file (docs/CARDIO.md, Phase 5): "Import a
  * file" makes a cardio session with its track; "Add heart rate from a file"
  * adds the heart rate of a watch to a ride recorded without it. A recording
  * made by the Android app (Phase 6) is saved the same way, with source "gps".

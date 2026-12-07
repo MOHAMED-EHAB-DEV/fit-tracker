@@ -3,7 +3,7 @@ import { ProgressTrack } from "@/components/ui/ProgressTrack";
 import { cn } from "@/lib/utils";
 
 /*
- * The value vocabulary of the simplified screens (docs/design/SIMPLIFY.md):
+ * The value vocabulary of the simplified screens (docs/DESIGN-SYSTEM.md):
  * a metric is one row, label left and value right, with an optional plain
  * 4px bar under it. Mono only for the number in a value.
  */

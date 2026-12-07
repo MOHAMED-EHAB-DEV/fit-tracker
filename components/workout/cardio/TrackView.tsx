@@ -16,7 +16,7 @@ import type { SeriesValues, TrackDTO } from "@/lib/tracks/types";
 
 /**
  * A recorded workout's route, its speed, heart rate and elevation, and its
- * time in each heart-rate zone (docs/design/CYCLING.md, Phase 5). The route
+ * time in each heart-rate zone (docs/CARDIO.md, Phase 5). The route
  * is a line with no map under it: no map tiles, no third-party requests.
  * Loaded only on the page of a workout that has a track.
  */

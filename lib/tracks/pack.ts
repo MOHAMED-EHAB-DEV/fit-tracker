@@ -1,7 +1,7 @@
 import type { SeriesValues } from "@/lib/tracks/types";
 
 /**
- * Binary packing of a track's route and series (docs/design/CYCLING.md,
+ * Binary packing of a track's route and series (docs/CARDIO.md,
  * Phase 5): each value as the difference from the one before, zigzag-mapped
  * to a whole number, written as a varint. A route of 1,000 points and four
  * series of 600 values take a few kilobytes instead of 52 KB of number arrays.

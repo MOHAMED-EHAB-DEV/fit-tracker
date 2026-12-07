@@ -307,7 +307,7 @@ export function openNativeAppSettings(): void {
   getAndroidBridge()?.openAppSettings?.();
 }
 
-// ---- live recording (docs/design/CYCLING.md, Phase 6) ------------------------
+// ---- live recording (docs/CARDIO.md, Phase 6) ------------------------
 
 /** Name of the DOM event the app dispatches when a recording changes (detail: NativeRideState). */
 export const NATIVE_RIDE_EVENT = "fit-tracker-ride-update";

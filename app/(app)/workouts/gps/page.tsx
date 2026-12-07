@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "Record a ride, run or walk with your phone's GPS in the Android app.",
 };
 
-/** Record a ride, run or walk with the Android app's GPS (docs/design/CYCLING.md, Phase 6). */
+/** Record a ride, run or walk with the Android app's GPS (docs/CARDIO.md, Phase 6). */
 export default async function RecordPage() {
   const session = await requirePageSession();
   const [active, cardio] = await Promise.all([getActiveSession(session.userId), availableCardioActivities()]);

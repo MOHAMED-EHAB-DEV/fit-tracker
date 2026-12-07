@@ -2,7 +2,7 @@ import { EARLIEST_TRACK_MS, FUTURE_SLACK_MS, MAX_TRACK_SECONDS, MIN_TRACK_SECOND
 import type { TrackSample } from "@/lib/tracks/types";
 
 /**
- * A recording made by the Android app (docs/design/CYCLING.md, Phase 6), as
+ * A recording made by the Android app (docs/CARDIO.md, Phase 6), as
  * the page reads it from the phone: positions the phone already judged
  * (accuracy, jumps, auto-pause) and smoothed altitudes. The page reduces it
  * with the same code as a watch file (lib/tracks/reduce.ts) and saves only the

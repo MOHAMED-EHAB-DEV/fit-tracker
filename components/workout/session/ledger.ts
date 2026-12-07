@@ -7,8 +7,8 @@ import type { SetValues } from "@/lib/workouts/session-state";
 export type LedgerField = "weight" | "reps" | "duration" | "distance";
 
 /**
- * The columns of the set ledger for an exercise type (docs/design/README.md,
- * "Live session"): Set · Prev · values · Done. Bodyweight exercises show the
+ * The columns of the set ledger for an exercise type (docs/DESIGN-SYSTEM.md,
+ * "Live workout"): Set · Prev · values · Done. Bodyweight exercises show the
  * weight column only when a set carries added weight.
  */
 export function ledgerFields(trackingType: TrackingType, hasAddedWeight: boolean): LedgerField[] {

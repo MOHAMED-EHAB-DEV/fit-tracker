@@ -1,6 +1,6 @@
 /**
  * A recorded activity as the browser reads it from a watch file (Phase 5 of
- * docs/design/CYCLING.md) or the phone records it (Phase 6): samples in time
+ * docs/CARDIO.md) or the phone records it (Phase 6): samples in time
  * order. Samples are never stored or uploaded; `reduceTrack` keeps the totals,
  * a short route and four short series. Pure: shared by the browser and the
  * server.

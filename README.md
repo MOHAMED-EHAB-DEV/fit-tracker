@@ -142,8 +142,9 @@ tests/            Vitest suites
 The interface follows one system, "Calibrated Matte, glass chrome": matte
 content on a warm neutral canvas, glass only on the chrome (tab bar, page
 header, sheets, popovers, toasts), mono numerals, one cobalt accent. The full
-spec and the reference mockups are in `docs/design/` (`README.md`, `PLAN.md`,
-`mockup-*.html`).
+spec is [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md). The project docs
+(overview, architecture, cardio, development, roadmap) start at
+[`docs/README.md`](docs/README.md).
 
 - **Tokens** live in `app/globals.css`: colours (`canvas`, `surface`,
   `elevated`, `recessed`, `line`, `line-strong`, `ink`, `ink-2`, `ink-3`,

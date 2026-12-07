@@ -9,7 +9,7 @@ import {
 
 /**
  * The phone's recording as the page knows it: the app's last answer or event
- * (docs/design/CYCLING.md, Phase 6). One store for every screen, so the
+ * (docs/CARDIO.md, Phase 6). One store for every screen, so the
  * Record screen, the bar above the tab bar and the background sync agree.
  * Read again whenever the app comes back to the front.
  */
